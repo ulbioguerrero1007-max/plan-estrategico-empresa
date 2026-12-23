@@ -45,20 +45,16 @@ from ui.components import (
     render_lista_dinamica,
 )
 from ui.progress_tracker import (
+    calcular_progreso_plan,
     cargar_plantilla_diagnostico_demo,
     render_barra_progreso,
 )
+from ui.theme import inject_custom_css, render_company_header
 from utils.charts import generar_grafico_foda_radar_peso
 from utils.foda_utils import analizar_foda, analizar_foda_peso
 
 st.set_page_config(page_title="Estratega Pro UG-UCE", page_icon="♟️", layout="wide", initial_sidebar_state="expanded")
-st.markdown("""
-    <style>
-    .main { background-color: #f5f5f5; }
-    .stButton>button { width: 100%; border-radius: 5px; height: 3em; }
-    h1, h2, h3 { color: #1f77b4; }
-    </style>
-    """, unsafe_allow_html=True)
+inject_custom_css()
 
 def aplicacion_principal():
     with st.sidebar:
@@ -324,7 +320,18 @@ def aplicacion_principal():
 
     puede_editar = es_propietario or es_editor
 
-    porcentaje_plan, _, mensaje_siguiente = render_barra_progreso(empresa_id, empresa_data)
+    progreso_res = calcular_progreso_plan(empresa_id, empresa_data)
+    porcentaje_plan = progreso_res[0]
+    render_company_header(
+        empresa_data,
+        empresa_seleccionada,
+        es_propietario,
+        permiso_actual,
+        porcentaje_plan,
+    )
+    porcentaje_plan, _, mensaje_siguiente = render_barra_progreso(
+        empresa_id, empresa_data, precomputed=progreso_res
+    )
     with st.sidebar:
         st.divider()
         render_asistente_guia(

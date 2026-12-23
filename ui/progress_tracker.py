@@ -58,9 +58,9 @@ def calcular_progreso_plan(empresa_id, empresa_data):
     return porcentaje, hitos, mensaje_siguiente
 
 
-def render_barra_progreso(empresa_id, empresa_data):
+def render_barra_progreso(empresa_id, empresa_data, precomputed=None):
     """Renderiza el panel superior de progreso y guía rápida."""
-    porcentaje, hitos, mensaje_siguiente = calcular_progreso_plan(empresa_id, empresa_data)
+    porcentaje, hitos, mensaje_siguiente = precomputed or calcular_progreso_plan(empresa_id, empresa_data)
 
     with st.container():
         col_p1, col_p2 = st.columns([3, 1])
