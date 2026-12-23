@@ -14,10 +14,14 @@ from plotly.subplots import make_subplots
 from exports.pdf_export import generar_pdf_completo_mejorado
 from exports.word_export import generar_word_completo_mejorado
 from services.ai_service import (
+    construir_contexto_empresa,
     generar_analisis,
     generar_analisis_ia,
     generar_cuadro_de_mando_ia,
+    generar_estrategias_ia,
+    generar_planes_maestros_ia,
     generar_planes_por_plantilla,
+    generar_respuesta_ia,
     get_ia_client,
 )
 from services.supabase_service import (
@@ -778,7 +782,7 @@ def aplicacion_principal():
             if st.button("🤖 Generar Análisis MADE con IA", key="gen_made_ia", disabled=not puede_editar):
                 with st.spinner("Analizando Marketing Interno..."):
                     contexto = df_made_actual.to_string() if not df_made_actual.empty else "Sin datos numéricos"
-                    analisis_generado = generar_analisis_ia("MADE (Marketing Interno)", contexto)
+                    analisis_generado = generar_analisis_ia("MADE (Marketing Interno)", contexto, empresa_id=empresa_id)
                     st.session_state['made_analisis_temp'] = analisis_generado
                     st.rerun()
             
@@ -824,7 +828,7 @@ def aplicacion_principal():
             if st.button("🤖 Generar Análisis MADI con IA", key="gen_madi_ia", disabled=not puede_editar):
                 with st.spinner("Analizando Marketing Externo..."):
                     contexto = df_madi_actual.to_string() if not df_madi_actual.empty else "Sin datos numéricos"
-                    analisis_generado = generar_analisis_ia("MADI (Marketing Externo)", contexto)
+                    analisis_generado = generar_analisis_ia("MADI (Marketing Externo)", contexto, empresa_id=empresa_id)
                     st.session_state['madi_analisis_temp'] = analisis_generado
                     st.rerun()
             
@@ -871,7 +875,7 @@ def aplicacion_principal():
             if st.button("🤖 Generar Análisis de Posicionamiento con IA", key="gen_pos_ia", disabled=not puede_editar):
                 with st.spinner("Analizando posición competitiva..."):
                     contexto = f"Coordenadas X: {coord_x_val}, Y: {coord_y_val}"
-                    analisis_generado = generar_analisis_ia("Posicionamiento Competitivo", contexto)
+                    analisis_generado = generar_analisis_ia("Posicionamiento Competitivo", contexto, empresa_id=empresa_id)
                     st.session_state['posicionamiento_analisis_temp'] = analisis_generado
                     st.rerun()
             
@@ -926,7 +930,7 @@ def aplicacion_principal():
             if st.button("🤖 Generar Análisis PEST con IA", key="gen_pest_ia", disabled=not puede_editar):
                 with st.spinner("Analizando entorno PEST..."):
                     contexto = df_pest.to_string() if not df_pest.empty else "Sin datos numéricos"
-                    analisis_generado = generar_analisis_ia("PEST (Político, Económico, Social, Tecnológico)", contexto)
+                    analisis_generado = generar_analisis_ia("PEST (Político, Económico, Social, Tecnológico)", contexto, empresa_id=empresa_id)
                     st.session_state['pest_analisis_temp'] = analisis_generado
                     st.rerun()
             
@@ -1081,7 +1085,7 @@ def aplicacion_principal():
             if st.button("🤖 Generar Análisis FODA con IA", key="gen_foda_ia", disabled=not puede_editar):
                 with st.spinner("Analizando matrices FODA..."):
                     contexto = df_foda.to_string() if not df_foda.empty else "Sin datos numéricos"
-                    analisis_generado = generar_analisis_ia("FODA Cruzado", contexto)
+                    analisis_generado = generar_analisis_ia("FODA Cruzado", contexto, empresa_id=empresa_id)
                     st.session_state['foda_analisis_temp'] = analisis_generado
                     st.rerun()
             
@@ -1101,125 +1105,28 @@ def aplicacion_principal():
         df_foda_estrategia = get_datos_tabla('foda_cruzado', empresa_id)
         
         if df_estrategias.empty:
-            st.info("No hay estrategias generadas. Utiliza el botón de abajo para generarlas automáticamente con IA basándote en el análisis FODA.")
+            st.info("No hay estrategias generadas. Utiliza el botón de abajo para generarlas automáticamente con IA basándote en el contexto de tu empresa y el análisis FODA.")
+            
+            enfoque_estrategias = st.text_input(
+                "🎯 Enfoque o restricción opcional para la IA",
+                placeholder="Ej: Priorizar estrategias de bajo presupuesto, ventas B2B o canales digitales...",
+                key="enfoque_estrategias_input",
+                disabled=not puede_editar,
+            )
             
             if st.button("🤖 Generar Estrategias con IA (3 por cuadrante = 12 estrategias)", disabled=not puede_editar, type="primary"):
                 if df_foda_estrategia.empty:
                     st.error("Primero debes cargar los datos del FODA Cruzado en la pestaña anterior.")
                 else:
-                    with st.spinner("Generando 12 estrategias estratégicas (3 por cuadrante) con 5 actividades cada una..."):
-                        # Obtener factores por cuadrante para contexto
-                        contexto_foda = df_foda_estrategia.to_string()
+                    with st.spinner("Generando 12 estrategias realistas (3 por cuadrante) con 5 actividades cada una..."):
+                        estrategias_list, resultado = generar_estrategias_ia(
+                            df_foda_estrategia,
+                            empresa_id,
+                            instruccion_extra=enfoque_estrategias,
+                        )
                         
-                        # Prompt mejorado con formato más estricto
-                        prompt_estrategias = f"""Actúa como un consultor senior de estrategia empresarial.
-
-Basado en el siguiente análisis FODA Cruzado:
-{contexto_foda}
-
-GENERA EXACTAMENTE 12 ESTRATEGIAS: 3 para cada cuadrante (FO, FA, DO, DA).
-
-FORMATO OBLIGATORIO - UNA LÍNEA POR ESTRATEGIA:
-CUADRANTE|ESTRATEGIA|IMPORTANCIA|ACTIVIDADES|PLAN_ASIGNADO
-
-REGLAS ESTRICTAS:
-1. CUADRANTE: Solo FO, FA, DO o DA (mayúsculas)
-2. ESTRATEGIA: Descripción clara y específica (máx 150 caracteres)
-3. IMPORTANCIA: Solo una de estas opciones exactas: Alta, Media Alta, Media Baja, Baja
-4. ACTIVIDADES: EXACTAMENTE 5 actividades separadas por punto y coma (;). Sin comas dentro de las actividades.
-5. PLAN_ASIGNADO: Solo uno de estos exactos: Plan Administrativo, Plan Operativo, Plan Tecnológico, Plan Financiero, Plan de Monitoreo y control, Plan de Mejora, Plan de Contingencia
-
-EJEMPLOS CORRECTOS:
-FO|Expandir a nuevas regiones usando fortalezas tecnológicas|Alta|Investigar mercados potenciales;Adaptar producto a necesidades locales;Lanzar campaña digital;Capacitar equipo de ventas;Establecer alianzas locales|Plan Operativo
-FA|Programa de retención ante competencia|Media Alta|Analizar tasa de churn;Crear programa fidelización;Capacitar servicio al cliente;Implementar encuestas;Diseñar promociones exclusivas|Plan de Mejora
-DO|Alianzas estratégicas para compensar debilidades|Media|Identificar partners potenciales;Negociar contratos marco;Integrar sistemas;Capacitar en nuevos procesos;Evaluar desempeño|Plan Administrativo
-DA|Reducción de costos operativos urgentes|Alta|Auditar gastos administrativos;Negociar con proveedores;Optimizar inventarios;Reducir personal no crítico;Implementar austeridad|Plan Financiero
-
-NO AGREGUES:
-- Encabezados ni títulos
-- Números de línea (1., 2., etc.)
-- Texto explicativo antes o después
-- Comillas ni caracteres especiales
-- Más de 5 actividades ni menos de 5
-
-Genera las 12 estrategias ahora:"""
-
-                        resultado = generar_analisis(prompt_estrategias)
-                        
-                        # Debug: mostrar respuesta cruda
                         with st.expander("🔍 Ver respuesta cruda de la IA (debug)"):
                             st.text(resultado)
-                        
-                        # Parsear resultado con múltiples estrategias de fallback
-                        estrategias_list = []
-                        lineas = [l.strip() for l in resultado.split('\n') if l.strip() and '|' in l]
-                        
-                        # Si no hay líneas con pipe, intentar extraer de formato markdown o texto
-                        if not lineas:
-                            # Intentar extraer de formato con guiones o números
-                            lineas_raw = resultado.split('\n')
-                            for linea in lineas_raw:
-                                linea = linea.strip()
-                                # Buscar patrones como "FO - " o "1. FO" o "**FO**"
-                                if any(c in linea for c in ['FO', 'FA', 'DO', 'DA']):
-                                    # Intentar reconstruir formato pipe
-                                    partes = linea.replace('-', '|').replace(':', '|').split('|')
-                                    if len(partes) >= 2:
-                                        cuadrante = ''
-                                        for c in ['FO', 'FA', 'DO', 'DA']:
-                                            if c in partes[0]:
-                                                cuadrante = c
-                                                break
-                                        if cuadrante and len(partes) >= 3:
-                                            lineas.append(f"{cuadrante}|{partes[1].strip()}|Media|Implementar estrategia;Seguimiento de resultados;Evaluación continua;Ajustar procesos;Reportar avances|Plan Operativo")
-                        
-                        st.write(f"Debug: Se encontraron {len(lineas)} líneas con formato válido")
-                        
-                        for idx, linea in enumerate(lineas[:15]):  # Máximo 15, tomamos primeras 12 válidas
-                            partes = linea.split('|')
-                            
-                            # Validar que tengamos al menos 5 partes
-                            if len(partes) >= 5:
-                                cuadrante = partes[0].strip().upper()
-                                # Validar cuadrante
-                                if cuadrante not in ['FO', 'FA', 'DO', 'DA']:
-                                    continue
-                                
-                                estrategia = partes[1].strip()
-                                importancia = partes[2].strip()
-                                actividades = partes[3].strip()
-                                plan_asignado = partes[4].strip()
-                                
-                                # Validar importancia
-                                importancias_validas = ['Alta', 'Media Alta', 'Media Baja', 'Baja', 'Media']
-                                if importancia not in importancias_validas:
-                                    importancia = 'Media'
-                                
-                                # Validar que hay 5 actividades (contar puntos y coma)
-                                num_actividades = len([a for a in actividades.split(';') if a.strip()])
-                                if num_actividades != 5:
-                                    # Completar o truncar a 5
-                                    acts_list = [a.strip() for a in actividades.split(';') if a.strip()]
-                                    while len(acts_list) < 5:
-                                        acts_list.append(f"Actividad {len(acts_list)+1} de seguimiento")
-                                    acts_list = acts_list[:5]
-                                    actividades = '; '.join(acts_list)
-                                
-                                # Validar plan asignado
-                                planes_validos = ["Plan Administrativo", "Plan Operativo", "Plan Tecnológico", 
-                                                "Plan Financiero", "Plan de Monitoreo y control", 
-                                                "Plan de Mejora", "Plan de Contingencia"]
-                                if plan_asignado not in planes_validos:
-                                    plan_asignado = "Plan Operativo"
-                                
-                                estrategias_list.append({
-                                    'empresa_id': empresa_id,
-                                    'cuadrante': cuadrante,
-                                    'estrategia': estrategia[:200],  # Limitar longitud
-                                    'importancia': importancia,
-                                    'actividades': actividades,
-                                    'plan_asignado': plan_asignado
-                                })
                         
                         # Si tenemos estrategias, guardar
                         if len(estrategias_list) >= 4:  # Mínimo 4 estrategias (1 por cuadrante)
@@ -1382,99 +1289,25 @@ Genera las 12 estrategias ahora:"""
         
         col1, col2 = st.columns([2, 1])
         with col1:
+            enfoque_planes = st.text_input(
+                "🎯 Enfoque o ajuste para los 7 planes (opcional)",
+                placeholder="Ej: Presupuesto conservador, enfoque en automatización e IA, horizonte 12 meses...",
+                key="enfoque_planes_input",
+                disabled=not puede_editar,
+            )
             if st.button("🤖 Generar 7 Planes Funcionales Profesionales", disabled=not puede_editar, type="primary"):
                 with st.spinner("Elaborando planes estratégicos detallados con IA. Esto puede tomar 1-2 minutos..."):
-                    
-                    # Preparar contexto de estrategias generadas
                     contexto_estrategias = ""
                     if not df_estrategias_planes.empty:
                         for idx, row in df_estrategias_planes.iterrows():
                             contexto_estrategias += f"\n{idx+1}. [{row['cuadrante']}] {row['estrategia']} -> {row['plan_asignado']}"
-                    
-                    # Construir prompt como lista de líneas para evitar problemas con triple comillas
-                    lineas_prompt = [
-                        "Actúa como un consultor senior de estrategia empresarial con 20 años de experiencia.",
-                        f"Elabora 7 PLANES FUNCIONALES ESTRATÉGICOS de alto nivel para {contexto_empresa['nombre']},",
-                        f"empresa del sector {contexto_empresa['giro']}.",
-                        "",
-                        "CONTEXTO ESTRATÉGICO:",
-                        f"- Estrategia principal FODA: {contexto_empresa['estrategia_principal']}",
-                        f"- Postura estratégica: {contexto_empresa['postura']}",
-                        f"- Entorno PEST score: {contexto_empresa['pest_total']:.2f}",
-                        f"- Estrategias generadas: {contexto_estrategias if contexto_estrategias else 'No hay estrategias previas'}",
-                        "",
-                        "ESTRUCTURA REQUERIDA PARA CADA PLAN (7 planes totales):",
-                        "",
-                        "1. PLAN ADMINISTRATIVO",
-                        "2. PLAN OPERATIVO",
-                        "3. PLAN TECNOLÓGICO",
-                        "4. PLAN FINANCIERO",
-                        "5. PLAN DE MONITOREO Y CONTROL",
-                        "6. PLAN DE MEJORA",
-                        "7. PLAN DE CONTINGENCIA",
-                        "",
-                        "PARA CADA PLAN DEBES INCLUIR EXACTAMENTE:",
-                        "",
-                        "=== [NOMBRE DEL PLAN] ===",
-                        "",
-                        "1. FUNDAMENTO ESTRATÉGICO",
-                        "[Explicación de por qué este plan es crítico para la empresa en su contexto actual, 3-4 párrafos profundos]",
-                        "",
-                        "2. OBJETIVO GENERAL DEL PLAN",
-                        "[Objetivo SMART específico]",
-                        "",
-                        "3. OBJETIVOS ESPECÍFICOS (mínimo 3)",
-                        "- Objetivo 1",
-                        "- Objetivo 2",
-                        "- Objetivo 3",
-                        "",
-                        "4. ESTRATEGIAS DE IMPLEMENTACIÓN (mínimo 4 estrategias concretas)",
-                        "A. [Nombre estrategia 1]",
-                        "   - Descripción detallada",
-                        "   - Acciones clave",
-                        "B. [Nombre estrategia 2]",
-                        "   - Descripción detallada",
-                        "   - Acciones clave",
-                        "[C continuar...]",
-                        "",
-                        "5. KPIs Y METAS (mínimo 5 KPIs por plan)",
-                        "- KPI 1: [Nombre] | Meta: [X] | Frecuencia: [mensual/trimestral]",
-                        "- KPI 2: [Nombre] | Meta: [X] | Frecuencia: [mensual/trimestral]",
-                        "[Continuar...]",
-                        "",
-                        "6. RECURSOS REQUERIDOS",
-                        "- Humanos: [Detalle]",
-                        "- Financieros: [Presupuesto estimado]",
-                        "- Tecnológicos: [Infraestructura]",
-                        "- Temporales: [Cronograma]",
-                        "",
-                        "7. RESPONSABLES Y GOBIERNO",
-                        "- Responsable principal: [Rol]",
-                        "- Comité de seguimiento: [Miembros]",
-                        "- Frecuencia de revisión: [Semanal/Mensual]",
-                        "",
-                        "8. RIESGOS Y MITIGACIÓN",
-                        "- Riesgo 1: [Descripción] | Mitigación: [Acción]",
-                        "- Riesgo 2: [Descripción] | Mitigación: [Acción]",
-                        "",
-                        "9. ALINEACIÓN CON ESTRATEGIA FODA",
-                        "[Cómo este plan contribuye específicamente a FO, FA, DO o DA]",
-                        "",
-                        "REQUISITOS DE CALIDAD:",
-                        "- Lenguaje ejecutivo y profesional",
-                        "- Contenido específico, no genérico",
-                        "- Cada plan debe tener 800-1200 palabras mínimo",
-                        "- Los KPIs deben ser cuantificables y realistas",
-                        "- Las estrategias deben ser accionables",
-                        "- Considerar el contexto PEST y FODA proporcionado",
-                        "- NO usar frases vacías como 'mejorar procesos' sin especificar cómo",
-                        "",
-                        "GENERA LOS 7 PLANES COMPLETOS AHORA:"
-                    ]
-                    
-                    prompt_planes_maestros = "\n".join(lineas_prompt)
-                    
-                    planes_generados = generar_analisis(prompt_planes_maestros)
+
+                    planes_generados = generar_planes_maestros_ia(
+                        contexto_empresa,
+                        contexto_estrategias,
+                        empresa_id=empresa_id,
+                        instruccion_extra=enfoque_planes,
+                    )
                     st.session_state['planes_maestros_generados'] = planes_generados
                     st.success("✅ Planes funcionales generados con éxito")
                     st.rerun()
@@ -1643,7 +1476,7 @@ Genera las 12 estrategias ahora:"""
             with col1:
                 if st.button("🤖 Regenerar CMI con IA", disabled=not puede_editar, type="primary"):
                     with st.spinner("Generando Cuadro de Mando Integral..."):
-                        df_cmi_generado = generar_cuadro_de_mando_ia(df_estrategias_cmi)
+                        df_cmi_generado = generar_cuadro_de_mando_ia(df_estrategias_cmi, empresa_id=empresa_id)
                         if not df_cmi_generado.empty:
                             st.session_state['cmi_df_temp'] = df_cmi_generado
                             st.success("CMI generado por IA. Edita la tabla y guarda los cambios.")
@@ -1919,7 +1752,7 @@ IMPACTO: [Alto/Medio/Bajo] - [explicación breve]
 Genera el análisis ahora:"""
 
                     # Llamar a la IA
-                    respuesta_ia = generar_analisis(prompt_analisis)
+                    respuesta_ia = generar_respuesta_ia(prompt_analisis, temperature=0.35)
                     
                     # Parsear respuesta
                     color_detectado = '🟡'  # default
@@ -3116,18 +2949,22 @@ Score PEST: {score_pest:.2f}
 Alta prioridad: {altas}
 """
                 
-                prompt_insights = f"""Como Director Ejecutivo, analiza estos datos y genera:
+                contexto_emp_dash = construir_contexto_empresa(empresa_id)
+                prompt_insights = f"""Como Director Ejecutivo, analiza estos datos reales de la empresa y genera:
 1. INSIGHT PRINCIPAL (hallazgo clave)
-2. ALERTAS (máximo 2)
-3. OPORTUNIDADES (máximo 2)
-4. RECOMENDACIÓN PRIORITARIA
+2. ALERTAS (máximo 2, concretas)
+3. OPORTUNIDADES (máximo 2, concretas)
+4. RECOMENDACIÓN PRIORITARIA (acción a 30 días)
 
-Datos: {resumen_datos}
+Empresa:
+{contexto_emp_dash}
 
-Sé directo y accionable. Máximo 200 palabras."""
+Métricas actuales: {resumen_datos}
+
+Sé directo, realista y accionable. Máximo 220 palabras."""
                 
                 try:
-                    insights = generar_analisis(prompt_insights)
+                    insights = generar_respuesta_ia(prompt_insights, temperature=0.35)
                     st.markdown("### 📋 Análisis Generado:")
                     st.info(insights)
                 except Exception as e:

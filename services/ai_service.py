@@ -1,9 +1,12 @@
+import json
 import re
 import unicodedata
-import streamlit as st
-import pandas as pd
 import google.generativeai as genai
-from services.supabase_service import get_datos_empresa
+import pandas as pd
+import streamlit as st
+
+from services.supabase_service import get_datos_empresa, get_datos_tabla
+
 
 def get_ia_client():
     api_key = st.secrets.get("GEMINI_API_KEY")
@@ -13,305 +16,479 @@ def get_ia_client():
     genai.configure(api_key=api_key)
     return True
 
-def generar_analisis_ia(tipo_matriz, datos_contexto):
-    if not get_ia_client():
-        return "Error: No se encontro la API Key de Gemini en st.secrets."
-    prompt = f"Actua como un consultor senior de estrategia. Analiza la siguiente matriz {tipo_matriz} y proporciona conclusiones estrategicas clave, riesgos y recomendaciones. Datos: {datos_contexto}"
-    return generar_analisis(prompt)
 
-def generar_analisis(prompt, client=None):
-    """
-    Genera analisis con IA y sanitiza el texto para PDF seguro.
-    """
-    errores = []
-    
-    # Prompt mejorado que EXIGE estructura jerarquica clara Y texto plano
-    prompt_estructurado = prompt + """
+def _get_modelos_disponibles():
+    """Obtiene y cachea en session_state los modelos Gemini disponibles."""
+    cache_key = "_gemini_modelos_disponibles"
+    if cache_key in st.session_state and st.session_state[cache_key]:
+        return st.session_state[cache_key]
 
-ESTRUCTURA OBLIGATORIA DEL ANALISIS:
+    modelos = [
+        m.name
+        for m in genai.list_models()
+        if "generateContent" in getattr(m, "supported_generation_methods", [])
+    ]
 
-Usa el siguiente formato EXACTO para organizar el contenido:
+    # Priorizar modelos flash recientes y luego pro
+    def _prioridad(nombre):
+        n = nombre.lower()
+        if "2.5-flash" in n:
+            return (0, n)
+        if "2.0-flash" in n:
+            return (1, n)
+        if "flash" in n:
+            return (2, n)
+        if "2.5-pro" in n or "pro" in n:
+            return (3, n)
+        return (4, n)
 
-1. TITULO PRINCIPAL
-   [Escribe aqui el titulo general del analisis]
+    ordenados = sorted(modelos, key=_prioridad)
+    if ordenados:
+        st.session_state[cache_key] = ordenados
+    return ordenados
 
-2. RESUMEN EJECUTIVO
-   [1-2 parrafos con los hallazgos mas importantes]
 
-3. ANALISIS DETALLADO
-   3.1 [Subtitulo especifico 1]
-       - Punto clave 1: [Descripcion detallada]
-       - Punto clave 2: [Descripcion detallada]
-       
-   3.2 [Subtitulo especifico 2]
-       - Punto clave 1: [Descripcion detallada]
-       - Punto clave 2: [Descripcion detallada]
+def construir_contexto_empresa(empresa_id):
+    """Construye un resumen ejecutivo real de la empresa para contextualizar a la IA."""
+    if not empresa_id:
+        return "Empresa: No especificada."
 
-4. CONCLUSIONES
-   - Conclusion 1
-   - Conclusion 2
-   - Conclusion 3
-
-5. RECOMENDACIONES
-   5.1 Recomendacion prioritaria: [Descripcion]
-   5.2 Recomendacion secundaria: [Descripcion]
-
-REGLAS DE FORMATO ESTRICTAS:
-- Usa NUMERALES (1., 2., 3.) para titulos principales
-- Usa NUMERALES CON PUNTO (3.1, 3.2) para subtitulos
-- Usa GUIONES MEDIOS (-) para listas de puntos clave. PROHIBIDO usar viñetas (•)
-- Deja LINEAS EN BLANCO entre secciones
-- NO uses Markdown (*, #, **, __)
-- NO uses emojis ni caracteres especiales
-- NO escribas todo seguido; respeta los saltos de linea entre parrafos
-- Usa SOLO letras, numeros, puntos, comas, dos puntos, punto y coma, parentesis y guiones
-"""
-    
     try:
-        modelos_disponibles = [m.name for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
-        modelos_a_probar = []
-        modelos_a_probar.extend([m for m in modelos_disponibles if 'flash' in m.lower()])
-        modelos_a_probar.extend([m for m in modelos_disponibles if 'pro' in m.lower() and m not in modelos_a_probar])
-        
+        emp = get_datos_empresa(empresa_id) or {}
+    except Exception:
+        emp = {}
+
+    if not emp:
+        return "Empresa: Sin datos registrados."
+
+    partes = [
+        f"- Nombre: {emp.get('nombre', 'No especificado')}",
+        f"- Giro / Sector: {emp.get('giro') or 'No especificado'}",
+    ]
+    if emp.get("objetivo_plan"):
+        partes.append(f"- Objetivo del Plan: {str(emp.get('objetivo_plan'))[:300]}")
+    if emp.get("mision"):
+        partes.append(f"- Misión: {str(emp.get('mision'))[:250]}")
+    if emp.get("vision"):
+        partes.append(f"- Visión: {str(emp.get('vision'))[:250]}")
+    if emp.get("valores"):
+        partes.append(f"- Valores: {str(emp.get('valores')).replace(chr(10), ', ')[:200]}")
+
+    # Contexto financiero real si existe P&G
+    try:
+        df_pg = get_datos_tabla("perdida_ganancia", empresa_id)
+        if not df_pg.empty:
+            pg = df_pg.iloc[0].to_dict()
+            ingresos = float(pg.get("ingresos_ventas") or 0)
+            util_neta = float(pg.get("utilidad_neta") or 0)
+            if ingresos > 0:
+                margen = (util_neta / ingresos) * 100
+                partes.append(
+                    f"- Escala financiera (último año real): Ingresos ${ingresos:,.2f}, "
+                    f"Utilidad neta ${util_neta:,.2f} (margen {margen:.1f}%)"
+                )
+    except Exception:
+        pass
+
+    return "\n".join(partes)
+
+
+def generar_respuesta_ia(
+    prompt,
+    system_instruction=None,
+    temperature=0.4,
+    response_mime_type=None,
+):
+    """
+    Llamada limpia a Gemini sin forzar plantillas narrativas ni truncar a latin-1.
+    Ideal para respuestas estructuradas (JSON), planes con delimitadores o chat.
+    """
+    get_ia_client()
+    errores = []
+
+    if system_instruction is None:
+        system_instruction = (
+            "Eres un consultor senior de estrategia empresarial con experiencia real en "
+            "pymes y corporativos de Latinoamérica. Das recomendaciones concretas, realistas, "
+            "cuantificables y adaptadas al giro y escala financiera del negocio. "
+            "Evita frases genéricas o de manual."
+        )
+
+    try:
+        modelos_a_probar = _get_modelos_disponibles()
         if not modelos_a_probar:
             return "No se encontraron modelos de Gemini disponibles."
-            
+
+        gen_config = {"temperature": temperature}
+        if response_mime_type:
+            gen_config["response_mime_type"] = response_mime_type
+
         for nombre_modelo in modelos_a_probar:
             try:
                 model = genai.GenerativeModel(
                     model_name=nombre_modelo,
-                    system_instruction="""Eres un consultor senior de estrategia empresarial. 
-                    
-Tu especialidad es redactar informes ejecutivos con ESTRUCTURA JERARQUICA CLARA:
-- Titulos numerados (1., 2., 3.)
-- Subtitulos (3.1, 3.2)
-- Listas con GUIONES MEDIOS (-), NUNCA viñetas (•)
-- Saltos de linea entre secciones
-- TEXTO PLANO: sin emojis, sin markdown, sin caracteres especiales
-
-NUNCA escribas todo el texto seguido. Siempre organiza el contenido en secciones bien diferenciadas."""
+                    system_instruction=system_instruction,
+                    generation_config=gen_config,
                 )
-                
-                response = model.generate_content(prompt_estructurado)
-                texto = response.text
-                
-                # =========================================================================
-                # SANITIZACION AGRESIVA PARA PDF SEGURO
-                # =========================================================================
-                
-                # 1. Eliminar emojis y caracteres de control
-                texto = ''.join(c for c in texto if unicodedata.category(c)[0] not in ['C', 'So'] or c in '\n\t')
-                
-                # 2. Eliminar markdown
-                texto = re.sub(r'\*\*', '', texto)      # Negritas
-                texto = re.sub(r'__', '', texto)        # Negritas alt
-                texto = re.sub(r'\*', '', texto)        # Asteriscos sueltos
-                texto = re.sub(r'_{1,2}', '', texto)    # Guiones bajos
-                texto = re.sub(r'#{1,6}\s*', '', texto) # Almohadillas
-                
-                # 3. REEMPLAZAR viñetas problemáticas por guiones seguros
-                texto = texto.replace('•', '-')         # Viñeta bullet → guion
-                texto = texto.replace('●', '-')         # Circulo negro → guion
-                texto = texto.replace('○', '-')         # Circulo blanco → guion
-                texto = texto.replace('▪', '-')         # Cuadrado → guion
-                texto = texto.replace('■', '-')         # Cuadrado negro → guion
-                texto = texto.replace('‣', '-')         # Triangulo → guion
-                texto = texto.replace('⁃', '-')         # Guion raro → guion normal
-                texto = texto.replace('◦', '-')         # Circulo pequeño → guion
-                
-                # 4. Normalizar espacios y saltos de linea
-                texto = re.sub(r' +', ' ', texto)       # Espacios multiples → uno
-                texto = re.sub(r'\n{3,}', '\n\n', texto) # Saltos excesivos → doble
-                texto = re.sub(r'\t+', '    ', texto)   # Tabs → 4 espacios
-                
-                # 5. Limpiar caracteres no latin-1 (para Helvetica/ReportLab)
-                texto = texto.encode('latin-1', 'ignore').decode('latin-1')
-                
-                # 6. Asegurar saltos de linea despues de numerales para mejor legibilidad
-                texto = re.sub(r'(\d+\.\s+[^\n]{50,})\s+(?=\d+\.)', r'\1\n\n', texto)
-                
-                return texto.strip()
-                
+                response = model.generate_content(prompt)
+                texto = (response.text or "").strip()
+                if texto:
+                    return texto
             except Exception as e:
                 errores.append(f"{nombre_modelo}: {str(e)}")
                 continue
-                
     except Exception as e:
-        return f"Error de conexion: {str(e)}"
-        
-    return f"Error en analisis. Intentados: {', '.join(errores)}"
+        return f"Error de conexión: {str(e)}"
 
-def generar_planes_por_plantilla(estrategia_foda, pest_total, empresa_id=None):
-    """
-    Genera los 7 planes funcionales usando exclusivamente IA.
-    Si falla, devuelve mensaje de error en lugar de plantillas.
-    """
-    
-    # Obtener contexto adicional si hay empresa_id
-    contexto_empresa = ""
-    if empresa_id:
-        empresa = get_datos_empresa(empresa_id)
-        if empresa:
-            contexto_empresa = f"""
-Nombre de la empresa: {empresa.get('nombre', 'La empresa')}
-Giro: {empresa.get('giro', 'No especificado')}
-Misión: {empresa.get('mision', 'No disponible')[:200]}
+    return f"Error en análisis. Intentados: {', '.join(errores)}"
+
+
+def _extraer_json_de_respuesta(texto):
+    """Extrae y parsea JSON incluso si viene envuelto en bloques markdown."""
+    if not texto:
+        return None
+    limpio = texto.strip()
+    limpio = re.sub(r"^```(?:json)?\s*", "", limpio, flags=re.IGNORECASE)
+    limpio = re.sub(r"\s*```$", "", limpio)
+    try:
+        return json.loads(limpio)
+    except Exception:
+        match = re.search(r"(\[.*\]|\{.*\})", limpio, flags=re.DOTALL)
+        if match:
+            try:
+                return json.loads(match.group(1))
+            except Exception:
+                return None
+    return None
+
+
+def generar_analisis_ia(tipo_matriz, datos_contexto, empresa_id=None):
+    contexto_empresa = construir_contexto_empresa(empresa_id)
+    prompt = f"""Analiza la matriz '{tipo_matriz}' para esta empresa específica.
+
+CONTEXTO REAL DE LA EMPRESA:
+{contexto_empresa}
+
+DATOS DE LA MATRIZ {tipo_matriz}:
+{datos_contexto}
+
+INSTRUCCIONES DE REALISMO:
+- Aterriza cada conclusión al giro y realidad operativa de esta empresa.
+- Cita factores y puntajes concretos de la tabla anterior (no hables en abstracto).
+- Señala riesgos reales (liquidez, operación, mercado, competencia) y acciones ejecutables a 30-90 días.
 """
-    
-    # Determinar contexto estratégico
-    es_ofensiva = "Ofensiva" in str(estrategia_foda)
-    es_adaptativa = "Adaptativa" in str(estrategia_foda)
-    contexto_postura = "crecimiento agresivo" if (es_ofensiva or es_adaptativa) else "consolidación defensiva"
-    
-    # Prompt maestro para IA
-    prompt_maestro = f"""Actúa como un consultor senior de estrategia empresarial con 20 años de experiencia.
+    return generar_analisis(prompt)
+
+
+def generar_analisis(prompt, client=None):
+    """
+    Genera análisis narrativo estructurado para informes ejecutivos (preserva UTF-8).
+    """
+    prompt_estructurado = prompt + """
+
+ESTRUCTURA OBLIGATORIA DEL ANÁLISIS:
+
+1. TÍTULO PRINCIPAL
+   [Escribe aquí el título general del análisis]
+
+2. RESUMEN EJECUTIVO
+   [1-2 párrafos con los hallazgos más importantes y concretos]
+
+3. ANÁLISIS DETALLADO
+   3.1 [Subtítulo específico 1]
+       - Punto clave 1: [Descripción detallada con datos reales]
+       - Punto clave 2: [Descripción detallada con datos reales]
+
+   3.2 [Subtítulo específico 2]
+       - Punto clave 1: [Descripción detallada]
+       - Punto clave 2: [Descripción detallada]
+
+4. CONCLUSIONES
+   - Conclusión 1
+   - Conclusión 2
+   - Conclusión 3
+
+5. RECOMENDACIONES PRIORIZADAS
+   5.1 Recomendación prioritaria (Corto plazo): [Acción concreta, responsable sugerido e impacto esperado]
+   5.2 Recomendación secundaria (Mediano plazo): [Acción concreta, responsable sugerido e impacto esperado]
+
+REGLAS DE FORMATO:
+- Usa NUMERALES (1., 2., 3.) para títulos principales y (3.1, 3.2) para subtítulos.
+- Usa GUIONES MEDIOS (-) para listas. NO uses viñetas (•), Markdown (*, #, **) ni emojis.
+- Deja líneas en blanco entre secciones.
+"""
+
+    system_inst = (
+        "Eres un consultor senior de estrategia empresarial en Latinoamérica. "
+        "Redactas informes ejecutivos realistas, directos y aterrizados a los números del cliente, "
+        "con estructura jerárquica clara (1., 2., 3.1, guiones -) en texto plano sin Markdown ni emojis."
+    )
+
+    texto = generar_respuesta_ia(
+        prompt_estructurado,
+        system_instruction=system_inst,
+        temperature=0.35,
+    )
+
+    if texto.startswith("Error") or texto.startswith("No se encontraron"):
+        return texto
+
+    # Limpieza ligera sin destruir tildes/UTF-8
+    texto = "".join(c for c in texto if unicodedata.category(c)[0] not in ["C", "So"] or c in "\n\t")
+    texto = re.sub(r"\*\*|__", "", texto)
+    texto = re.sub(r"#{1,6}\s*", "", texto)
+    for bullet in ("•", "●", "○", "▪", "■", "‣", "⁃", "◦"):
+        texto = texto.replace(bullet, "-")
+    texto = re.sub(r" +", " ", texto)
+    texto = re.sub(r"\n{3,}", "\n\n", texto)
+    texto = re.sub(r"(\d+\.\s+[^\n]{50,})\s+(?=\d+\.)", r"\1\n\n", texto)
+    return texto.strip()
+
+
+def generar_estrategias_ia(df_foda, empresa_id, instruccion_extra=""):
+    """
+    Genera exactamente 12 estrategias realistas (3 por cuadrante FO, FA, DO, DA)
+    en formato JSON estructurado usando el contexto real de la empresa.
+    """
+    contexto_empresa = construir_contexto_empresa(empresa_id)
+    contexto_foda = df_foda.to_string(index=False) if not df_foda.empty else "Sin datos FODA"
+    enfoque = f"\nENFOQUE / RESTRICCIÓN DEL USUARIO:\n{instruccion_extra.strip()}\n" if instruccion_extra and instruccion_extra.strip() else ""
+
+    prompt = f"""Actúa como un consultor senior de estrategia empresarial.
+
+CONTEXTO REAL DE LA EMPRESA:
+{contexto_empresa}
+
+ANÁLISIS FODA CRUZADO:
+{contexto_foda}
+{enfoque}
+TAREA:
+Genera EXACTAMENTE 12 estrategias realistas, concretas y ejecutables para esta empresa:
+3 para FO, 3 para FA, 3 para DO y 3 para DA.
+
+Cada estrategia debe devolver un objeto JSON con estos campos exactos:
+- "cuadrante": uno de ["FO", "FA", "DO", "DA"]
+- "estrategia": descripción específica y accionable (máximo 150 caracteres, adaptada al giro de la empresa)
+- "importancia": uno de ["Alta", "Media Alta", "Media Baja", "Baja"]
+- "actividades": lista de EXACTAMENTE 5 actividades operativas concretas (sin frases genéricas)
+- "plan_asignado": uno de ["Plan Administrativo", "Plan Operativo", "Plan Tecnológico", "Plan Financiero", "Plan de Monitoreo y control", "Plan de Mejora", "Plan de Contingencia"]
+
+Responde ÚNICAMENTE con un JSON array de 12 objetos."""
+
+    raw = generar_respuesta_ia(
+        prompt,
+        temperature=0.4,
+        response_mime_type="application/json",
+    )
+
+    data = _extraer_json_de_respuesta(raw)
+    planes_validos = [
+        "Plan Administrativo",
+        "Plan Operativo",
+        "Plan Tecnológico",
+        "Plan Financiero",
+        "Plan de Monitoreo y control",
+        "Plan de Mejora",
+        "Plan de Contingencia",
+    ]
+    importancias_validas = ["Alta", "Media Alta", "Media Baja", "Baja"]
+
+    estrategias_list = []
+    if isinstance(data, list):
+        for item in data[:12]:
+            if not isinstance(item, dict):
+                continue
+            cuad = str(item.get("cuadrante", "")).strip().upper()
+            if cuad not in ("FO", "FA", "DO", "DA"):
+                continue
+            est = str(item.get("estrategia", "")).strip()[:200]
+            if not est:
+                continue
+            imp = str(item.get("importancia", "Media Alta")).strip()
+            if imp not in importancias_validas:
+                imp = "Media Alta"
+
+            acts = item.get("actividades", [])
+            if isinstance(acts, str):
+                acts = [a.strip() for a in re.split(r"[;\n]+", acts) if a.strip()]
+            elif isinstance(acts, list):
+                acts = [str(a).strip().replace(";", ",") for a in acts if str(a).strip()]
+            else:
+                acts = []
+            while len(acts) < 5:
+                acts.append(f"Seguimiento y control de {est[:40]}")
+            acts = acts[:5]
+
+            plan = str(item.get("plan_asignado", "Plan Operativo")).strip()
+            if plan not in planes_validos:
+                plan = "Plan Operativo"
+
+            estrategias_list.append(
+                {
+                    "empresa_id": empresa_id,
+                    "cuadrante": cuad,
+                    "estrategia": est,
+                    "importancia": imp,
+                    "actividades": "; ".join(acts),
+                    "plan_asignado": plan,
+                }
+            )
+
+    return estrategias_list, raw
+
+
+def generar_planes_maestros_ia(contexto_empresa_dict, contexto_estrategias, empresa_id=None, instruccion_extra=""):
+    """
+    Genera los 7 planes funcionales preservando los delimitadores === PLAN ... ===
+    para su visualización en pestañas y exportación.
+    """
+    contexto_real = construir_contexto_empresa(empresa_id)
+    enfoque = f"\nINSTRUCCIÓN ADICIONAL DEL USUARIO:\n{instruccion_extra.strip()}\n" if instruccion_extra and instruccion_extra.strip() else ""
+
+    prompt = f"""Actúa como un consultor senior de estrategia empresarial con 20 años de experiencia.
+Elabora los 7 PLANES FUNCIONALES ESTRATÉGICOS de alto nivel, realistas y aterrizados a la operación y presupuesto de esta empresa.
+
+DATOS DE LA EMPRESA:
+{contexto_real}
 
 CONTEXTO ESTRATÉGICO:
-{contexto_empresa}
-Estrategia FODA principal: {estrategia_foda}
-Postura estratégica: {contexto_postura}
-Entorno PEST score: {pest_total:.2f} ({'favorable' if pest_total > 2.5 else 'desafiante'})
+- Estrategia principal FODA: {contexto_empresa_dict.get('estrategia_principal', 'No definida')}
+- Postura estratégica: {contexto_empresa_dict.get('postura', 'crecimiento')}
+- Entorno PEST score: {contexto_empresa_dict.get('pest_total', 0):.2f}
+- Estrategias generadas:
+{contexto_estrategias if contexto_estrategias else 'No hay estrategias previas'}
+{enfoque}
+ESTRUCTURA OBLIGATORIA PARA CADA UNO DE LOS 7 PLANES:
+Usa EXACTAMENTE estos 7 encabezados delimitadores:
+=== PLAN ADMINISTRATIVO ===
+=== PLAN OPERATIVO ===
+=== PLAN TECNOLÓGICO ===
+=== PLAN FINANCIERO ===
+=== PLAN DE MONITOREO Y CONTROL ===
+=== PLAN DE MEJORA ===
+=== PLAN DE CONTINGENCIA ===
 
-GENERA LOS 7 PLANES FUNCIONALES ESTRATÉGICOS SIGUIENDO ESTA ESTRUCTURA EXACTA:
-
-=== 1. PLAN ADMINISTRATIVO ===
-
-1.1 FUNDAMENTO ESTRATÉGICO
-    [2-3 párrafos explicando por qué este plan es crítico]
-
-1.2 OBJETIVO GENERAL DEL PLAN
-    [Objetivo SMART específico]
-
-1.3 OBJETIVOS ESPECÍFICOS
-    • Objetivo 1: [Descripción]
-    • Objetivo 2: [Descripción]
-    • Objetivo 3: [Descripción]
-
-1.4 ESTRATEGIAS DE IMPLEMENTACIÓN
-    A. [Nombre estrategia]
-       - Descripción detallada
-       - Recursos necesarios
-       
-    B. [Nombre estrategia]
-       - Descripción detallada
-       - Recursos necesarios
-
-1.5 KPIs Y METAS
-    • KPI 1: [Nombre] | Meta: [X] | Frecuencia: [mensual]
-
-1.6 RECURSOS REQUERIDOS
-    • Humanos: [Detalle]
-    • Financieros: [Presupuesto]
-
-1.7 RESPONSABLES Y GOBIERNO
-    • Responsable: [Rol]
-
-1.8 RIESGOS Y MITIGACIÓN
-    • Riesgo: [Descripción] | Mitigación: [Acción]
-
-1.9 ALINEACIÓN CON ESTRATEGIA FODA
-    [Explicación]
-
-=== 2. PLAN OPERATIVO ===
-[Repetir estructura 2.1 a 2.9]
-
-=== 3. PLAN TECNOLÓGICO ===
-[Repetir estructura 3.1 a 3.9]
-
-=== 4. PLAN FINANCIERO ===
-[Repetir estructura 4.1 a 4.9]
-
-=== 5. PLAN DE MONITOREO Y CONTROL ===
-[Repetir estructura 5.1 a 5.9]
-
-=== 6. PLAN DE MEJORA ===
-[Repetir estructura 6.1 a 6.9]
-
-=== 7. PLAN DE CONTINGENCIA ===
-[Repetir estructura 7.1 a 7.9]
+Dentro de CADA plan incluye exactamente las 9 secciones:
+1. FUNDAMENTO ESTRATÉGICO (2-3 párrafos concretos al giro de la empresa)
+2. OBJETIVO GENERAL DEL PLAN (Objetivo SMART con métrica y plazo)
+3. OBJETIVOS ESPECÍFICOS (mínimo 3, con guiones -)
+4. ESTRATEGIAS DE IMPLEMENTACIÓN (A, B, C, D con descripción y acciones clave)
+5. KPIs Y METAS (mínimo 5 KPIs: Nombre | Meta realista | Frecuencia)
+6. RECURSOS REQUERIDOS (Humanos, Financieros con montos realistas, Tecnológicos, Temporales)
+7. RESPONSABLES Y GOBIERNO (Responsable principal, Comité, Frecuencia de revisión)
+8. RIESGOS Y MITIGACIÓN (mínimo 2 riesgos reales y su plan de mitigación)
+9. ALINEACIÓN CON ESTRATEGIA FODA
 
 REGLAS:
-- USA numeración X.Y para subtítulos
-- USA viñetas (•) para listas
-- DEJA líneas en blanco entre secciones
-- Adapta contenido a: {contexto_postura} y PEST {pest_total:.2f}
+- NO uses frases vacías; da acciones, herramientas y rangos realistas para el sector.
+- Mantén exactamente el delimitador === PLAN ... === al inicio de cada plan."""
 
-Genera los 7 planes completos ahora:"""
+    return generar_respuesta_ia(prompt, temperature=0.38)
 
-    # Llamar a IA
-    planes_generados = generar_analisis(prompt_maestro)
-    
-    return planes_generados
 
-def generar_cuadro_de_mando_ia(estrategias_df):
+def generar_planes_por_plantilla(estrategia_foda, pest_total, empresa_id=None):
+    """Compatibilidad con llamadas directas desde otros módulos."""
+    emp = get_datos_empresa(empresa_id) if empresa_id else {}
+    es_ofensiva = "Ofensiva" in str(estrategia_foda)
+    es_adaptativa = "Adaptativa" in str(estrategia_foda)
+    ctx = {
+        "nombre": (emp or {}).get("nombre", "La empresa"),
+        "giro": (emp or {}).get("giro", "su sector"),
+        "estrategia_principal": estrategia_foda,
+        "pest_total": pest_total,
+        "postura": "crecimiento agresivo" if (es_ofensiva or es_adaptativa) else "consolidación defensiva",
+    }
+    return generar_planes_maestros_ia(ctx, "", empresa_id=empresa_id)
+
+
+def generar_cuadro_de_mando_ia(estrategias_df, empresa_id=None):
+    columnas_requeridas = ["Estrategia", "Perspectiva", "KPIs", "Formulas", "Frecuencia", "LI", "LC", "LS"]
     if estrategias_df.empty:
-        return pd.DataFrame(columns=['Estrategia', 'Perspectiva', 'KPIs', 'Formulas', 'Frecuencia', 'LI', 'LC', 'LS'])
-    
-    contexto_estrategias = ""
-    for _, row in estrategias_df.iterrows():
-        contexto_estrategias += f"- Estrategia: {row['estrategia']} (Plan: {row['plan_asignado']})\n"
-    
-    prompt = f"""Actúa como un experto en Balanced Scorecard. Basado en las siguientes estrategias:
+        return pd.DataFrame(columns=columnas_requeridas)
+
+    contexto_empresa = construir_contexto_empresa(empresa_id)
+    contexto_estrategias = "\n".join(
+        f"- Estrategia: {row['estrategia']} (Plan: {row['plan_asignado']})"
+        for _, row in estrategias_df.iterrows()
+    )
+
+    prompt = f"""Actúa como un experto en Balanced Scorecard (Cuadro de Mando Integral).
+
+CONTEXTO REAL DE LA EMPRESA:
+{contexto_empresa}
+
+ESTRATEGIAS A MEDIR:
 {contexto_estrategias}
-Genera una tabla de Cuadro de Mando Integral (CMI) con las siguientes columnas exactas:
-1. (estrategia): La estrategia proporcionada.
-2. (perspectiva): A qué perspectiva corresponde (Financiera, Cliente, Procesos, Aprendizaje y Control).
-3. (KPIs): El indicador clave de desempeño que medirá la estrategia.
-4. (Formulas): La fórmula de cálculo del KPI.
-5. (Frecuencia): Cada cuánto se mide (Mensual, Trimestral, etc.).
-6. (LI): Límite Inferior (Rojo/Crítico).
-7. (LC): Límite de Control (Amarillo/Preventivo).
-8. (LS): Límite Superior (Verde/Satisfactorio).
-Formato de salida: ESTRATEGIA|PERSPECTIVA|KPI|FORMULA|FRECUENCIA|LI|LC|LS
-No incluyas encabezados ni texto adicional, solo las líneas de datos separadas por pipe (|)."""
-    
-    resultado_ia = generar_analisis(prompt)
+
+Genera un arreglo JSON donde cada objeto represente una fila del CMI para cada estrategia, con estas claves exactas:
+- "Estrategia": nombre de la estrategia proporcionada
+- "Perspectiva": exactamente una de ["Financiera", "Cliente", "Procesos", "Aprendizaje y Control"]
+- "KPIs": indicador específico y medible en el sector de la empresa
+- "Formulas": fórmula matemática clara del indicador
+- "Frecuencia": Mensual, Trimestral o Semestral
+- "LI": Límite Inferior realista (zona Roja/Crítica, con unidad ej. "< 5%" o "< $10,000")
+- "LC": Límite de Control realista (zona Amarilla/Preventiva)
+- "LS": Límite Superior realista (zona Verde/Meta)
+
+Responde ÚNICAMENTE con un JSON array."""
+
+    raw = generar_respuesta_ia(prompt, temperature=0.3, response_mime_type="application/json")
+    data = _extraer_json_de_respuesta(raw)
+
     cmi_rows = []
-    
-    for line in resultado_ia.strip().split("\n"):
-        partes = line.split("|")
-        if len(partes) >= 8:
-            cmi_rows.append({
-                "Estrategia": partes[0].strip(),
-                "Perspectiva": partes[1].strip(),
-                "KPIs": partes[2].strip(),
-                "Formulas": partes[3].strip(),
-                "Frecuencia": partes[4].strip(),
-                "LI": partes[5].strip(),
-                "LC": partes[6].strip(),
-                "LS": partes[7].strip()
-            })
-    
+    if isinstance(data, list):
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            cmi_rows.append(
+                {
+                    "Estrategia": str(item.get("Estrategia", "")).strip(),
+                    "Perspectiva": str(item.get("Perspectiva", "Procesos")).strip(),
+                    "KPIs": str(item.get("KPIs", "")).strip(),
+                    "Formulas": str(item.get("Formulas", "")).strip(),
+                    "Frecuencia": str(item.get("Frecuencia", "Mensual")).strip(),
+                    "LI": str(item.get("LI", "")).strip(),
+                    "LC": str(item.get("LC", "")).strip(),
+                    "LS": str(item.get("LS", "")).strip(),
+                }
+            )
+    else:
+        # Fallback por si algún modelo devuelve formato pipe
+        for line in raw.strip().split("\n"):
+            partes = line.split("|")
+            if len(partes) >= 8:
+                cmi_rows.append(
+                    {
+                        "Estrategia": partes[0].strip(),
+                        "Perspectiva": partes[1].strip(),
+                        "KPIs": partes[2].strip(),
+                        "Formulas": partes[3].strip(),
+                        "Frecuencia": partes[4].strip(),
+                        "LI": partes[5].strip(),
+                        "LC": partes[6].strip(),
+                        "LS": partes[7].strip(),
+                    }
+                )
+
     df_cmi = pd.DataFrame(cmi_rows)
-    
-    # VERIFICAR QUE LAS COLUMNAS NECESARIAS EXISTAN
-    columnas_requeridas = ['Estrategia', 'Perspectiva', 'KPIs', 'Formulas', 'Frecuencia', 'LI', 'LC', 'LS']
-    
-    # Si el DataFrame está vacío o faltan columnas, retornar DataFrame vacío con columnas correctas
     if df_cmi.empty:
         return pd.DataFrame(columns=columnas_requeridas)
-    
-    # Asegurar que todas las columnas existan
+
     for col in columnas_requeridas:
         if col not in df_cmi.columns:
-            df_cmi[col] = ''
-    
-    # Ordenar columnas
+            df_cmi[col] = ""
+
     df_cmi = df_cmi[columnas_requeridas]
-    
-    # Ordenar por perspectiva solo si la columna existe y tiene datos válidos
-    perspectiva_orden = ['Financiera', 'Cliente', 'Procesos', 'Aprendizaje y Control']
-    
-    # Filtrar solo perspectivas válidas antes de ordenar
-    df_cmi['Perspectiva'] = df_cmi['Perspectiva'].apply(
-        lambda x: x if x in perspectiva_orden else 'Procesos'
+    perspectiva_orden = ["Financiera", "Cliente", "Procesos", "Aprendizaje y Control"]
+    df_cmi["Perspectiva"] = df_cmi["Perspectiva"].apply(
+        lambda x: x if x in perspectiva_orden else "Procesos"
     )
-    
     try:
-        df_cmi['Perspectiva'] = pd.Categorical(df_cmi['Perspectiva'], categories=perspectiva_orden, ordered=True)
-        df_cmi = df_cmi.sort_values(by='Perspectiva').reset_index(drop=True)
-    except Exception as e:
-        # Si falla el ordenamiento, simplemente retornar el DataFrame sin ordenar
+        df_cmi["Perspectiva"] = pd.Categorical(
+            df_cmi["Perspectiva"], categories=perspectiva_orden, ordered=True
+        )
+        df_cmi = df_cmi.sort_values(by="Perspectiva").reset_index(drop=True)
+    except Exception:
         pass
-    
+
     return df_cmi
