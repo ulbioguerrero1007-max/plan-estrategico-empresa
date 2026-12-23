@@ -37,11 +37,16 @@ from services.supabase_service import (
     save_image,
     supabase,
 )
+from ui.assistant import render_asistente_guia
 from ui.auth import pantalla_acceso
 from ui.components import (
     init_lista_session_state,
     mostrar_ultimo_analisis_guardado,
     render_lista_dinamica,
+)
+from ui.progress_tracker import (
+    cargar_plantilla_diagnostico_demo,
+    render_barra_progreso,
 )
 from utils.charts import generar_grafico_foda_radar_peso
 from utils.foda_utils import analizar_foda, analizar_foda_peso
@@ -318,6 +323,16 @@ def aplicacion_principal():
         es_editor = False
 
     puede_editar = es_propietario or es_editor
+
+    porcentaje_plan, _, mensaje_siguiente = render_barra_progreso(empresa_id, empresa_data)
+    with st.sidebar:
+        st.divider()
+        render_asistente_guia(
+            empresa_id,
+            empresa_seleccionada or empresa_data.get('nombre', 'Empresa'),
+            porcentaje_plan,
+            mensaje_siguiente,
+        )
 
     tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
     "1. Introducción", 
@@ -684,6 +699,17 @@ def aplicacion_principal():
     # --- PESTAÑA 2: DIAGNÓSTICO SITUACIONAL ---
     with tab2:
         st.header("Diagnóstico Situacional (Análisis de Matrices)")
+
+        if puede_editar:
+            df_pest_chk = get_datos_tabla('matrices', empresa_id, 'PEST')
+            df_foda_chk = get_datos_tabla('foda_cruzado', empresa_id)
+            if df_pest_chk.empty and df_foda_chk.empty:
+                with st.expander("✨ ¿Primera vez aquí? Cargar plantilla inicial de ejemplo (PEST + FODA)", expanded=True):
+                    st.caption("Carga datos base realistas en PEST y FODA Cruzado para probar o editar sin empezar desde cero.")
+                    if st.button("🚀 Cargar Plantilla Inicial", key="btn_cargar_demo_diag", type="primary"):
+                        cargar_plantilla_diagnostico_demo(empresa_id)
+                        st.success("✅ Plantilla inicial cargada. Ya puedes editar los valores en las pestañas PEST y FODA Cruzado.")
+                        st.rerun()
 
         def procesar_made_madi(data_str, tipo):
             if isinstance(data_str, pd.DataFrame):
@@ -2060,6 +2086,21 @@ Lenguaje ejecutivo y directo."""
             with col_met4:
                 promedio_costo = total_costo / total_actividades if total_actividades > 0 else 0
                 st.metric("💵 Promedio por Actividad", f"${promedio_costo:,.2f}")
+
+            df_pg_chk = get_datos_tabla('perdida_ganancia', empresa_id)
+            if not df_pg_chk.empty and total_costo > 0:
+                pg_row = df_pg_chk.iloc[0]
+                util_neta = float(pg_row.get('utilidad_neta') or 0)
+                ingresos_pg = float(pg_row.get('ingresos_ventas') or 0)
+                if util_neta > 0 and total_costo > util_neta:
+                    st.warning(
+                        f"⚠️ **Alerta financiera:** El presupuesto operativo (${total_costo:,.2f}) supera la utilidad neta del último año (${util_neta:,.2f}). "
+                        "Considera priorizar actividades de cuadrantes críticos o escalonar la inversión."
+                    )
+                elif ingresos_pg > 0 and (total_costo / ingresos_pg) > 0.35:
+                    st.info(
+                        f"💡 El presupuesto del plan representa el **{(total_costo / ingresos_pg) * 100:.1f}%** de tus ingresos anuales (${ingresos_pg:,.2f})."
+                    )
             
             st.divider()
             
