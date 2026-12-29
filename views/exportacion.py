@@ -57,7 +57,7 @@ def render_exportacion():
     st.header("Resumen, Conclusiones y Exportación")
 
     st.subheader("📄 Generar Documento Final (Formato APA)")
-
+    
     with st.form("pdf_form"):
         col1, col2 = st.columns(2)
         with col1:
@@ -66,16 +66,16 @@ def render_exportacion():
         with col2:
             pdf_revisado = st.text_input("Revisado por", value="Director de Planeación")
             pdf_aprobado = st.text_input("Aprobado por", value="Director General")
-
+        
         st.info(
             "**Estructura del documento generado:**\n\n"
             "- **Resumen Ejecutivo** "
             "- **Plan Estratégico** "
             "- **Anexos** "
         )
-
+        
         submitted_pdf = st.form_submit_button("🚀 Generar PDF Profesional")
-
+    
     # El procesamiento va FUERA del with st.form()
     if submitted_pdf:
         with st.spinner("Generando documento con formato APA. Esto puede tomar un momento..."):
@@ -95,7 +95,7 @@ def render_exportacion():
 
                 st.session_state['pdf_generado'] = True
                 st.success("✅ Documento PDF generado correctamente.")
-
+    
     # Mostrar botones de descarga si el documento fue generado
     if st.session_state.get('pdf_generado', False) and 'pdf_bytes' in st.session_state:
         col1, col2, col3 = st.columns([1, 1, 2])
@@ -127,7 +127,7 @@ def render_exportacion():
                         st.rerun()
                     else:
                         st.error("Error al generar Word")
-
+            
             if 'word_bytes' in st.session_state:
                 st.download_button(
                     label="⬇️ Descargar Word", 
@@ -144,7 +144,7 @@ def render_exportacion():
             else:
                 st.success("✅ PDF generado")
                 st.caption("Formato APA profesional. Genera el Word si necesitas editar.")
-
+        
         # Botón para generar nuevo documento (FUERA de los columns)
         if st.button("🔄 Generar Nuevo", type="secondary"):
             if 'pdf_bytes' in st.session_state:
