@@ -237,14 +237,6 @@ def aplicacion_principal():
 
     with st.sidebar:
         st.divider()
-        render_asistente_guia(
-            empresa_id,
-            empresa_seleccionada or empresa_data.get("nombre", "Empresa"),
-            porcentaje_plan,
-            mensaje_siguiente,
-            puede_editar=puede_editar,
-            perfil_vista=perfil_vista,
-        )
         st.divider()
         if st.session_state.get("user"):
             st.caption(f"👤 {st.session_state.user.email}")
@@ -265,6 +257,16 @@ def aplicacion_principal():
         porcentaje_plan,
     )
     render_barra_progreso(empresa_id, empresa_data, precomputed=progreso_res)
+
+    # Acceso discreto y global al Director Virtual; el chat solo aparece al hacer clic.
+    render_asistente_guia(
+        empresa_id,
+        empresa_seleccionada or empresa_data.get("nombre", "Empresa"),
+        porcentaje_plan,
+        mensaje_siguiente,
+        puede_editar=puede_editar,
+        perfil_vista=perfil_vista,
+    )
 
     pg = st.navigation(
         {
