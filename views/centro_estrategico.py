@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
 
+from services.automation_service import auditar_coherencia_plan
 from services.supabase_service import get_datos_tabla
 from ui.assistant import _modal_aprobar_accion
 from ui.context import get_active_context
@@ -117,4 +118,16 @@ def render_centro_estrategico():
             "Sin acciones pendientes. Abre **🤖 Director Virtual (Guía y Aprobaciones)** en el menú lateral "
             "para pedir recomendaciones o proponer mejoras aprobables."
         )
+
+    st.divider()
+    score_coh, alertas_coh = auditar_coherencia_plan(empresa_id, empresa_data=empresa_data)
+    st.subheader(f"🔗 Coherencia entre Módulos ({score_coh}/100)")
+    for al in alertas_coh:
+        msg = f"**{al['modulo']}:** {al['mensaje']}"
+        if al["nivel"] == "warning":
+            st.warning(msg)
+        elif al["nivel"] == "success":
+            st.success(msg)
+        else:
+            st.info(msg)
 

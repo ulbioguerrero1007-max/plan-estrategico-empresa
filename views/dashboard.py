@@ -24,6 +24,7 @@ from services.ai_service import (
     generar_respuesta_ia,
     get_ia_client,
 )
+from services.automation_service import auditar_coherencia_plan
 from services.supabase_service import (
     get_datos_empresa,
     get_datos_tabla,
@@ -80,6 +81,45 @@ def render_dashboard():
         st.stop()
         
     datos = cargar_todos_los_datos(empresa_id)
+
+    score_coh, alertas_coh = auditar_coherencia_plan(empresa_id, empresa_data=datos.get('empresa'))
+    with st.expander(f"🔗 Auditoría de Coherencia y Capacidad Financiera ({score_coh}/100)", expanded=(score_coh < 80)):
+        col_c1, col_c2 = st.columns([1.2, 1])
+        with col_c1:
+            for al in alertas_coh:
+                msg = f"**{al['modulo']}:** {al['mensaje']}"
+                if al["nivel"] == "warning":
+                    st.warning(msg)
+                elif al["nivel"] == "success":
+                    st.success(msg)
+                else:
+                    st.info(msg)
+        with col_c2:
+            df_pg_bi = datos.get('pg', pd.DataFrame())
+            df_op_bi = datos.get('operativizacion', pd.DataFrame())
+            if not df_pg_bi.empty and not df_op_bi.empty:
+                ing = float(df_pg_bi.iloc[0].get('ingresos_ventas') or 0)
+                util = float(df_pg_bi.iloc[0].get('utilidad_neta') or 0)
+                pres = float(pd.to_numeric(df_op_bi.get('costo'), errors='coerce').fillna(0).sum())
+                fig_cap = go.Figure(
+                    data=[
+                        go.Bar(
+                            x=["Ingresos", "Utilidad Neta", "Presupuesto Plan"],
+                            y=[ing, util, pres],
+                            marker_color=["#1e3a5f", "#059669", "#c9a227"],
+                            text=[f"${ing:,.0f}", f"${util:,.0f}", f"${pres:,.0f}"],
+                            textposition="auto",
+                        )
+                    ]
+                )
+                fig_cap.update_layout(
+                    title="Capacidad Financiera vs. Presupuesto",
+                    height=260,
+                    margin=dict(l=10, r=10, t=40, b=10),
+                )
+                st.plotly_chart(fig_cap, use_container_width=True)
+            else:
+                st.caption("Carga P&G y Operativización para comparar capacidad financiera vs. presupuesto.")
     
     # ============================================================
     # 2. PANEL DE FILTROS GLOBALES (Tipo Power BI)
