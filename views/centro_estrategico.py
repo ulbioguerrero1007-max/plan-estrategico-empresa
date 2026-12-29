@@ -3,7 +3,6 @@ import streamlit as st
 
 from services.automation_service import auditar_coherencia_plan
 from services.supabase_service import get_datos_tabla
-from ui.assistant import _modal_aprobar_accion
 from ui.context import get_active_context
 from utils.foda_utils import analizar_foda_peso
 
@@ -135,31 +134,6 @@ def render_centro_estrategico():
                 st.success("El presupuesto planificado no supera la utilidad neta registrada. Esto no sustituye una evaluación de liquidez.")
         else:
             st.info("Aún no hay un estado de pérdidas y ganancias registrado. Completa la sección de Operativización y Finanzas para habilitar este análisis.")
-
-    # Supervisión del Director Virtual y flujo de aprobación existente.
-    st.markdown("### Director Virtual")
-    pending_key = f"director_pending_{empresa_id}"
-    pending_action = st.session_state.get(pending_key)
-    with st.container(border=True):
-        st.markdown("#### 🧭 Supervisión y recomendaciones")
-        st.write(
-            "El Director Virtual puede ayudarte a interpretar el estado del plan y preparar propuestas. "
-            "Los cambios sobre la empresa requieren autorización de un usuario con permisos de edición."
-        )
-        if pending_action:
-            st.warning(
-                f"**Pendiente de aprobación:** {pending_action.get('titulo', 'Cambio propuesto')} — "
-                f"{pending_action.get('resumen', '')}"
-            )
-            if st.button(
-                "Revisar propuesta",
-                key=f"centro_btn_aprobar_{empresa_id}",
-                type="primary",
-                use_container_width=False,
-            ):
-                _modal_aprobar_accion(empresa_id, pending_key, ctx["puede_editar"])
-        else:
-            st.info("No tienes propuestas pendientes. Puedes abrir el Director Virtual desde el panel lateral para conversar y solicitar recomendaciones.")
 
     # Vista técnica adicional para consultores, sin alterar permisos efectivos.
     if perfil == "Consultor":
