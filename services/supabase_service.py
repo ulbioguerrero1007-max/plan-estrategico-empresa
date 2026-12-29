@@ -242,3 +242,74 @@ def mostrar_imagen_bd(imagen_data, caption="Imagen", width=None):
     except Exception as e:
         pass
     return False
+
+
+def reemplazar_filas_seguro(tabla, empresa_id, nuevas_filas, tipo_matriz=None):
+    """
+    Reemplaza filas de una tabla por empresa_id de forma segura:
+    respalda las filas actuales antes de borrar y las restaura si el insert falla.
+    """
+    if not supabase or not empresa_id:
+        raise RuntimeError("Conexión o empresa_id inválido.")
+
+    # 1. Respaldo previo
+    q_sel = supabase.table(tabla).select("*").eq("empresa_id", empresa_id)
+    if tipo_matriz:
+        q_sel = q_sel.eq("tipo_matriz", tipo_matriz)
+    respaldo = q_sel.execute().data or []
+
+    # 2. Borrado controlado
+    q_del = supabase.table(tabla).delete().eq("empresa_id", empresa_id)
+    if tipo_matriz:
+        q_del = q_del.eq("tipo_matriz", tipo_matriz)
+    q_del.execute()
+
+    # 3. Inserción con restauración automática ante fallo
+    if nuevas_filas:
+        try:
+            supabase.table(tabla).insert(nuevas_filas).execute()
+        except Exception as err:
+            if respaldo:
+                filas_restaurar = [
+                    {k: v for k, v in row.items() if k not in ("id", "created_at")}
+                    for row in respaldo
+                ]
+                try:
+                    supabase.table(tabla).insert(filas_restaurar).execute()
+                except Exception:
+                    pass
+            raise err
+
+
+def eliminar_empresa_segura(empresa_id):
+    """
+    Elimina una empresa y todas sus dependencias usando RPC atómica si existe,
+    con respaldo ordenado de tablas hijas si la RPC aún no se ejecutó en Supabase.
+    """
+    if not supabase or not empresa_id:
+        raise RuntimeError("Conexión o empresa_id inválido.")
+
+    try:
+        supabase.rpc("eliminar_empresa_completa", {"p_empresa_id": empresa_id}).execute()
+        return True
+    except Exception:
+        # Fallback ordenado si la RPC aún no fue creada en Supabase
+        tablas_hijas = [
+            "operativizacion",
+            "estrategias_generadas",
+            "foda_cruzado",
+            "matrices",
+            "matriz_marketing",
+            "perdida_ganancia",
+            "proyeccion_financiera",
+            "analisis_costo_beneficio",
+            "empresas_compartidas",
+        ]
+        for tabla in tablas_hijas:
+            try:
+                supabase.table(tabla).delete().eq("empresa_id", empresa_id).execute()
+            except Exception:
+                pass
+        supabase.table("empresas").delete().eq("id", empresa_id).execute()
+        return True
+

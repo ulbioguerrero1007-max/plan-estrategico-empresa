@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from services.supabase_service import get_datos_tabla, supabase
+from services.supabase_service import get_datos_tabla, reemplazar_filas_seguro, supabase
 
 
 def calcular_progreso_plan(empresa_id, empresa_data):
@@ -100,7 +100,5 @@ def cargar_plantilla_diagnostico_demo(empresa_id):
         {"empresa_id": empresa_id, "cuadrante": "DA", "factores": "Dependencia de pocos canales + Presión de costos operativos", "impacto": 3},
     ]
 
-    supabase.table("matrices").delete().eq("empresa_id", empresa_id).eq("tipo_matriz", "PEST").execute()
-    supabase.table("matrices").insert(pest_demo).execute()
-    supabase.table("foda_cruzado").delete().eq("empresa_id", empresa_id).execute()
-    supabase.table("foda_cruzado").insert(foda_demo).execute()
+    reemplazar_filas_seguro("matrices", empresa_id, pest_demo, tipo_matriz="PEST")
+    reemplazar_filas_seguro("foda_cruzado", empresa_id, foda_demo)

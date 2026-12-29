@@ -2,6 +2,19 @@ import streamlit as st
 from services.supabase_service import supabase
 
 
+def _mensaje_error_auth(err):
+    msg = str(err).lower()
+    if "invalid login credentials" in msg:
+        return "Correo o contraseña incorrectos."
+    if "email not confirmed" in msg:
+        return "Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada."
+    if "user already registered" in msg or "already exists" in msg:
+        return "Este correo ya está registrado. Intenta iniciar sesión."
+    if "password" in msg and ("6" in msg or "short" in msg or "weak" in msg):
+        return "La contraseña debe tener al menos 6 caracteres."
+    return f"No se pudo completar la operación: {err}"
+
+
 def pantalla_acceso():
     st.sidebar.title("♟️ Estratega Pro UG-UCE")
     st.sidebar.caption("Planificación Estratégica Inteligente")
@@ -41,7 +54,7 @@ def pantalla_acceso():
                             st.session_state.logged_in = True
                             st.rerun()
                         except Exception as e:
-                            st.error(f"Error al iniciar sesión: {e}")
+                            st.error(_mensaje_error_auth(e))
         else:
             st.subheader("📝 Registro de Nuevo Consultor")
             with st.form("signup_form"):
@@ -59,7 +72,7 @@ def pantalla_acceso():
                             else:
                                 st.error("No se pudo completar el registro.")
                         except Exception as e:
-                            st.error(f"Error en el registro: {e}")
+                            st.error(_mensaje_error_auth(e))
                     else:
                         st.warning("Por favor, llena todos los campos.")
 

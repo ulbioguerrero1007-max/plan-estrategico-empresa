@@ -27,6 +27,7 @@ from services.ai_service import (
 from services.supabase_service import (
     compartir_empresa,
     eliminar_compartir,
+    eliminar_empresa_segura,
     get_datos_empresa,
     get_datos_tabla,
     get_empresas,
@@ -34,6 +35,7 @@ from services.supabase_service import (
     guardar_analisis_db,
     init_supabase,
     mostrar_imagen_bd,
+    reemplazar_filas_seguro,
     save_image,
     supabase,
 )
@@ -248,12 +250,8 @@ def aplicacion_principal():
                     if st.button("✅ SÍ, Eliminar Definitivamente", type="primary", use_container_width=True):
                         if supabase:
                             try:
-                                # Primero eliminar registros compartidos
-                                supabase.table('empresas_compartidas').delete().eq('empresa_id', empresa_id).execute()
-                                # Luego eliminar empresa
-                                supabase.table('empresas').delete().eq('id', empresa_id).execute()
+                                eliminar_empresa_segura(empresa_id)
                                 st.success(f"Empresa '{empresa_seleccionada}' eliminada.")
-                                # Limpiar estado
                                 st.session_state.confirmar_eliminacion = False
                                 st.rerun()
                             except Exception as e:
