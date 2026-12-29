@@ -40,39 +40,6 @@ def _aplicar_accion_aprobada(empresa_id, accion):
     raise ValueError(f"Tipo de acción no soportado: {tipo}")
 
 
-@st.dialog("🛡️ Aprobar Acción del Director Virtual")
-def _modal_aprobar_accion(empresa_id, pending_key, puede_editar):
-    accion = st.session_state.get(pending_key)
-    if not accion:
-        st.info("No hay acciones pendientes.")
-        return
-
-    st.subheader(accion.get("titulo", "Acción propuesta"))
-    st.write(accion.get("resumen", ""))
-    st.json(accion.get("datos", {}))
-
-    if not puede_editar:
-        st.warning("Tu rol actual es **Lector**. Solo un Propietario o Editor puede aprobar cambios.")
-        if st.button("Cerrar", use_container_width=True):
-            st.rerun()
-        return
-
-    col1, col2 = st.columns(2)
-    with col1:
-        if st.button("✅ Aprobar y Aplicar", type="primary", use_container_width=True):
-            try:
-                msg = _aplicar_accion_aprobada(empresa_id, accion)
-                st.session_state.pop(pending_key, None)
-                st.success(msg)
-                st.rerun()
-            except Exception as e:
-                st.error(f"Error al aplicar acción: {e}")
-    with col2:
-        if st.button("❌ Rechazar", use_container_width=True):
-            st.session_state.pop(pending_key, None)
-            st.rerun()
-
-
 @st.dialog("🧭 Director Virtual", width="large")
 def _dialog_director_virtual(
     empresa_id,
