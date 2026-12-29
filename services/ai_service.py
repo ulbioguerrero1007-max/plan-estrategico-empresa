@@ -1,7 +1,9 @@
 import json
 import re
 import unicodedata
-import google.generativeai as genai
+
+from google import genai
+from google.genai import types
 import pandas as pd
 import streamlit as st
 
@@ -9,32 +11,43 @@ from services.supabase_service import get_datos_empresa, get_datos_tabla
 
 
 def get_ia_client():
+    """Devuelve un cliente autenticado de Google Gen AI (google-genai)."""
     api_key = st.secrets.get("GEMINI_API_KEY")
     if not api_key:
         st.error("❌ No se encontró la API Key de Gemini en st.secrets")
         st.stop()
-    genai.configure(api_key=api_key)
-    return True
+    return genai.Client(api_key=api_key)
 
 
-def _get_modelos_disponibles():
+def _get_modelos_disponibles(client=None):
     """Obtiene y cachea en session_state los modelos Gemini disponibles."""
-    cache_key = "_gemini_modelos_disponibles"
+    cache_key = "_gemini_modelos_disponibles_v2"
     if cache_key in st.session_state and st.session_state[cache_key]:
         return st.session_state[cache_key]
 
-    modelos = [
-        m.name
-        for m in genai.list_models()
-        if "generateContent" in getattr(m, "supported_generation_methods", [])
+    modelos_default = [
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-2.5-pro",
     ]
 
-    # Priorizar modelos flash recientes y luego pro
+    try:
+        client = client or get_ia_client()
+        modelos = []
+        for m in client.models.list():
+            nombre = getattr(m, "name", "") or ""
+            acciones = getattr(m, "supported_actions", None) or []
+            if not acciones or "generateContent" in acciones:
+                if "gemini" in nombre.lower():
+                    modelos.append(nombre.replace("models/", ""))
+    except Exception:
+        modelos = modelos_default
+
     def _prioridad(nombre):
         n = nombre.lower()
-        if "2.5-flash" in n:
+        if "2.5-flash" in n and "lite" not in n:
             return (0, n)
-        if "2.0-flash" in n:
+        if "2.0-flash" in n and "lite" not in n:
             return (1, n)
         if "flash" in n:
             return (2, n)
@@ -42,9 +55,8 @@ def _get_modelos_disponibles():
             return (3, n)
         return (4, n)
 
-    ordenados = sorted(modelos, key=_prioridad)
-    if ordenados:
-        st.session_state[cache_key] = ordenados
+    ordenados = sorted(dict.fromkeys(modelos or modelos_default), key=_prioridad)
+    st.session_state[cache_key] = ordenados
     return ordenados
 
 
@@ -74,7 +86,6 @@ def construir_contexto_empresa(empresa_id):
     if emp.get("valores"):
         partes.append(f"- Valores: {str(emp.get('valores')).replace(chr(10), ', ')[:200]}")
 
-    # Contexto financiero real si existe P&G
     try:
         df_pg = get_datos_tabla("perdida_ganancia", empresa_id)
         if not df_pg.empty:
@@ -100,10 +111,9 @@ def generar_respuesta_ia(
     response_mime_type=None,
 ):
     """
-    Llamada limpia a Gemini sin forzar plantillas narrativas ni truncar a latin-1.
-    Ideal para respuestas estructuradas (JSON), planes con delimitadores o chat.
+    Llamada limpia al SDK oficial google-genai sin forzar plantillas ni truncar UTF-8.
     """
-    get_ia_client()
+    client = get_ia_client()
     errores = []
 
     if system_instruction is None:
@@ -115,23 +125,23 @@ def generar_respuesta_ia(
         )
 
     try:
-        modelos_a_probar = _get_modelos_disponibles()
-        if not modelos_a_probar:
-            return "No se encontraron modelos de Gemini disponibles."
-
-        gen_config = {"temperature": temperature}
+        modelos_a_probar = _get_modelos_disponibles(client)
+        config_kwargs = {
+            "system_instruction": system_instruction,
+            "temperature": temperature,
+        }
         if response_mime_type:
-            gen_config["response_mime_type"] = response_mime_type
+            config_kwargs["response_mime_type"] = response_mime_type
+        gen_config = types.GenerateContentConfig(**config_kwargs)
 
         for nombre_modelo in modelos_a_probar:
             try:
-                model = genai.GenerativeModel(
-                    model_name=nombre_modelo,
-                    system_instruction=system_instruction,
-                    generation_config=gen_config,
+                response = client.models.generate_content(
+                    model=nombre_modelo,
+                    contents=prompt,
+                    config=gen_config,
                 )
-                response = model.generate_content(prompt)
-                texto = (response.text or "").strip()
+                texto = (getattr(response, "text", None) or "").strip()
                 if texto:
                     return texto
             except Exception as e:
@@ -181,9 +191,7 @@ INSTRUCCIONES DE REALISMO:
 
 
 def generar_analisis(prompt, client=None):
-    """
-    Genera análisis narrativo estructurado para informes ejecutivos (preserva UTF-8).
-    """
+    """Genera análisis narrativo estructurado para informes ejecutivos (preserva UTF-8)."""
     prompt_estructurado = prompt + """
 
 ESTRUCTURA OBLIGATORIA DEL ANÁLISIS:
@@ -233,7 +241,6 @@ REGLAS DE FORMATO:
     if texto.startswith("Error") or texto.startswith("No se encontraron"):
         return texto
 
-    # Limpieza ligera sin destruir tildes/UTF-8
     texto = "".join(c for c in texto if unicodedata.category(c)[0] not in ["C", "So"] or c in "\n\t")
     texto = re.sub(r"\*\*|__", "", texto)
     texto = re.sub(r"#{1,6}\s*", "", texto)
@@ -246,13 +253,14 @@ REGLAS DE FORMATO:
 
 
 def generar_estrategias_ia(df_foda, empresa_id, instruccion_extra=""):
-    """
-    Genera exactamente 12 estrategias realistas (3 por cuadrante FO, FA, DO, DA)
-    en formato JSON estructurado usando el contexto real de la empresa.
-    """
+    """Genera 12 estrategias realistas (3 por cuadrante) en JSON estructurado."""
     contexto_empresa = construir_contexto_empresa(empresa_id)
     contexto_foda = df_foda.to_string(index=False) if not df_foda.empty else "Sin datos FODA"
-    enfoque = f"\nENFOQUE / RESTRICCIÓN DEL USUARIO:\n{instruccion_extra.strip()}\n" if instruccion_extra and instruccion_extra.strip() else ""
+    enfoque = (
+        f"\nENFOQUE / RESTRICCIÓN DEL USUARIO:\n{instruccion_extra.strip()}\n"
+        if instruccion_extra and instruccion_extra.strip()
+        else ""
+    )
 
     prompt = f"""Actúa como un consultor senior de estrategia empresarial.
 
@@ -338,12 +346,13 @@ Responde ÚNICAMENTE con un JSON array de 12 objetos."""
 
 
 def generar_planes_maestros_ia(contexto_empresa_dict, contexto_estrategias, empresa_id=None, instruccion_extra=""):
-    """
-    Genera los 7 planes funcionales preservando los delimitadores === PLAN ... ===
-    para su visualización en pestañas y exportación.
-    """
+    """Genera los 7 planes funcionales preservando === PLAN ... ===."""
     contexto_real = construir_contexto_empresa(empresa_id)
-    enfoque = f"\nINSTRUCCIÓN ADICIONAL DEL USUARIO:\n{instruccion_extra.strip()}\n" if instruccion_extra and instruccion_extra.strip() else ""
+    enfoque = (
+        f"\nINSTRUCCIÓN ADICIONAL DEL USUARIO:\n{instruccion_extra.strip()}\n"
+        if instruccion_extra and instruccion_extra.strip()
+        else ""
+    )
 
     prompt = f"""Actúa como un consultor senior de estrategia empresarial con 20 años de experiencia.
 Elabora los 7 PLANES FUNCIONALES ESTRATÉGICOS de alto nivel, realistas y aterrizados a la operación y presupuesto de esta empresa.
@@ -387,7 +396,6 @@ REGLAS:
 
 
 def generar_planes_por_plantilla(estrategia_foda, pest_total, empresa_id=None):
-    """Compatibilidad con llamadas directas desde otros módulos."""
     emp = get_datos_empresa(empresa_id) if empresa_id else {}
     es_ofensiva = "Ofensiva" in str(estrategia_foda)
     es_adaptativa = "Adaptativa" in str(estrategia_foda)
@@ -426,7 +434,7 @@ Genera un arreglo JSON donde cada objeto represente una fila del CMI para cada e
 - "KPIs": indicador específico y medible en el sector de la empresa
 - "Formulas": fórmula matemática clara del indicador
 - "Frecuencia": Mensual, Trimestral o Semestral
-- "LI": Límite Inferior realista (zona Roja/Crítica, con unidad ej. "< 5%" o "< $10,000")
+- "LI": Límite Inferior realista (zona Roja/Crítica)
 - "LC": Límite de Control realista (zona Amarilla/Preventiva)
 - "LS": Límite Superior realista (zona Verde/Meta)
 
@@ -453,7 +461,6 @@ Responde ÚNICAMENTE con un JSON array."""
                 }
             )
     else:
-        # Fallback por si algún modelo devuelve formato pipe
         for line in raw.strip().split("\n"):
             partes = line.split("|")
             if len(partes) >= 8:
@@ -492,3 +499,72 @@ Responde ÚNICAMENTE con un JSON array."""
         pass
 
     return df_cmi
+
+
+def consultar_director_virtual(
+    pregunta,
+    empresa_id,
+    porcentaje,
+    siguiente_paso,
+    historial,
+    perfil_vista="Empresario",
+):
+    """
+    Director Virtual con salida JSON estructurada que puede proponer acciones
+    aprobables por el usuario (ej. actualizar misión/visión o agregar estrategia).
+    """
+    contexto_empresa = construir_contexto_empresa(empresa_id)
+    historial_texto = "\n".join(
+        f"{'Usuario' if m['role'] == 'user' else 'Director'}: {m['content']}"
+        for m in historial[-6:]
+    )
+
+    system_inst = (
+        f"Eres el 'Director Virtual' de Estratega Pro 2.0, hablando con un usuario en perfil {perfil_vista}. "
+        "Eres cercano, estratégico y realista. "
+        "Si el usuario pide redactar o mejorar Misión/Visión o agregar una estrategia concreta, "
+        "puedes incluir una 'accion_propuesta' lista para aprobación humana; si solo hace una pregunta, "
+        "deja 'accion_propuesta' en null."
+    )
+
+    prompt = f"""CONTEXTO DE LA EMPRESA:
+{contexto_empresa}
+
+AVANCE DEL PLAN: {porcentaje}%
+{siguiente_paso}
+
+HISTORIAL RECIENTE:
+{historial_texto}
+
+MENSAJE DEL USUARIO:
+{pregunta}
+
+Responde ÚNICAMENTE con un objeto JSON válido con estas claves exactas:
+{{
+  "respuesta": "Tu respuesta amigable, clara y aterrizada al negocio (máx 170 palabras)",
+  "accion_propuesta": null O {{
+    "tipo": "actualizar_cultura" | "agregar_estrategia",
+    "titulo": "Título corto de la acción (máx 60 caracteres)",
+    "resumen": "Qué se modificará exactamente en la base de datos",
+    "datos": {{
+      // Si tipo == "actualizar_cultura": {{"mision": "...", "vision": "..."}} (incluir solo campos a actualizar)
+      // Si tipo == "agregar_estrategia": {{"cuadrante": "FO|FA|DO|DA", "estrategia": "...", "importancia": "Alta|Media Alta", "actividades": "act1; act2; act3; act4; act5", "plan_asignado": "Plan Operativo"}}
+    }}
+  }}
+}}"""
+
+    raw = generar_respuesta_ia(
+        prompt,
+        system_instruction=system_inst,
+        temperature=0.45,
+        response_mime_type="application/json",
+    )
+
+    parsed = _extraer_json_de_respuesta(raw)
+    if isinstance(parsed, dict) and parsed.get("respuesta"):
+        return {
+            "respuesta": str(parsed.get("respuesta", "")).strip(),
+            "accion_propuesta": parsed.get("accion_propuesta"),
+        }
+
+    return {"respuesta": raw, "accion_propuesta": None}

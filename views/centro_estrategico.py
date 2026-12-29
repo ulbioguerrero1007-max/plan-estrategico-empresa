@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from services.supabase_service import get_datos_tabla
+from ui.assistant import _modal_aprobar_accion
 from ui.context import get_active_context
 from utils.foda_utils import analizar_foda_peso
 
@@ -96,3 +97,24 @@ def render_centro_estrategico():
                 f"- Cult. Org.: Misión {'✅' if empresa_data.get('mision') else '❌'} · "
                 f"Visión {'✅' if empresa_data.get('vision') else '❌'}"
             )
+
+    st.divider()
+    st.subheader("🤖 Supervisión del Director Virtual")
+    pending_key = f"director_pending_{empresa_id}"
+    pending_action = st.session_state.get(pending_key)
+    if pending_action:
+        col_a1, col_a2 = st.columns([3, 1])
+        with col_a1:
+            st.warning(
+                f"⏳ **Acción pendiente de aprobación:** {pending_action.get('titulo', 'Cambio propuesto')} — "
+                f"{pending_action.get('resumen', '')}"
+            )
+        with col_a2:
+            if st.button("🛡️ Revisar y Aprobar", key="centro_btn_aprobar", type="primary", use_container_width=True):
+                _modal_aprobar_accion(empresa_id, pending_key, ctx["puede_editar"])
+    else:
+        st.caption(
+            "Sin acciones pendientes. Abre **🤖 Director Virtual (Guía y Aprobaciones)** en el menú lateral "
+            "para pedir recomendaciones o proponer mejoras aprobables."
+        )
+

@@ -242,6 +242,8 @@ def aplicacion_principal():
             empresa_seleccionada or empresa_data.get("nombre", "Empresa"),
             porcentaje_plan,
             mensaje_siguiente,
+            puede_editar=puede_editar,
+            perfil_vista=perfil_vista,
         )
         st.divider()
         if st.session_state.get("user"):
