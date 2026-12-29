@@ -53,50 +53,28 @@ def _dialog_director_virtual(
     chat_key = f"guia_chat_{empresa_id}"
     pending_key = f"director_pending_{empresa_id}"
 
+    mensaje_bienvenida = {
+        "role": "assistant",
+        "content": (
+            f"¡Hola! Soy tu **Director Virtual** (perfil **{perfil_vista}**). "
+            f"Estamos revisando **{empresa_nombre}** (avance: **{porcentaje}%**). "
+            "Puedo resolver dudas o preparar propuestas para que tú decidas."
+        ),
+    }
     if chat_key not in st.session_state:
-        st.session_state[chat_key] = [
-            {
-                "role": "assistant",
-                "content": (
-                    f"¡Hola! Soy tu **Director Virtual** (perfil **{perfil_vista}**). "
-                    f"Estamos revisando **{empresa_nombre}** (avance: **{porcentaje}%**). "
-                    "Puedo resolver dudas o preparar propuestas para que tú decidas."
-                ),
-            }
-        ]
+        st.session_state[chat_key] = [mensaje_bienvenida]
 
     st.caption("Asesoría estratégica bajo demanda. Ningún cambio se guarda sin tu aprobación.")
-    if st.session_state.get(pending_key):
-        accion = st.session_state[pending_key]
-        st.warning(f"**Propuesta pendiente:** {accion.get('titulo', 'Cambio propuesto')}")
-        st.write(accion.get("resumen", ""))
-        with st.expander("Ver detalles de la propuesta"):
-            st.json(accion.get("datos", {}))
-        if puede_editar:
-            col_aprobar, col_rechazar = st.columns(2)
-            with col_aprobar:
-                if st.button("Aprobar y aplicar", key=f"dialog_approve_{empresa_id}", type="primary", use_container_width=True):
-                    try:
-                        mensaje = _aplicar_accion_aprobada(empresa_id, accion)
-                        st.session_state.pop(pending_key, None)
-                        st.success(mensaje)
-                        st.rerun()
-                    except Exception as exc:
-                        st.error(f"No se pudo aplicar la propuesta: {exc}")
-            with col_rechazar:
-                if st.button("Rechazar propuesta", key=f"dialog_reject_{empresa_id}", use_container_width=True):
-                    st.session_state.pop(pending_key, None)
-                    st.rerun()
-        else:
-            st.info("Tu permiso actual es de solo lectura. Puedes revisar la propuesta, pero no aprobar cambios.")
 
+    # Los contenedores se reservan antes del formulario para conservar el orden visual.
+    propuesta_container = st.container()
+    st.markdown("**Consultas rápidas**")
     preguntas_rapidas = [
         ("¿Qué hago ahora?", "¿Qué paso me recomiendas hacer ahora según mi avance actual y por qué?"),
         ("Mejorar misión y visión", "Redacta una propuesta realista de Misión y Visión mejoradas para mi empresa y envíamela para aprobar."),
         ("Sugerir una estrategia", "Propón una estrategia concreta de alto impacto para mi empresa y envíamela para aprobar."),
         ("Interpretar indicadores", "¿Cómo interpreto el VPN, la relación Costo-Beneficio y el Payback en mi plan?"),
     ]
-    st.markdown("**Consultas rápidas**")
     cols = st.columns(2)
     pregunta_seleccionada = None
     for idx, (label, texto_q) in enumerate(preguntas_rapidas):
@@ -104,10 +82,7 @@ def _dialog_director_virtual(
             if st.button(label, key=f"dialog_quick_{empresa_id}_{idx}", use_container_width=True):
                 pregunta_seleccionada = texto_q
 
-    for msg in st.session_state[chat_key][-8:]:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-
+    chat_container = st.container()
     with st.form(key=f"dialog_form_guia_{empresa_id}", clear_on_submit=True):
         pregunta_libre = st.text_input(
             "Escribe tu consulta",
@@ -115,28 +90,75 @@ def _dialog_director_virtual(
         )
         enviar = st.form_submit_button("Enviar consulta", type="primary", use_container_width=True)
 
-    consulta = pregunta_seleccionada or (pregunta_libre.strip() if enviar and pregunta_libre.strip() else None)
+    consulta = pregunta_seleccionada or (
+        pregunta_libre.strip() if enviar and pregunta_libre.strip() else None
+    )
     if consulta:
         st.session_state[chat_key].append({"role": "user", "content": consulta})
-        with st.spinner("Analizando la información de tu empresa..."):
-            resultado = consultar_director_virtual(
-                consulta,
-                empresa_id,
-                porcentaje,
-                siguiente_paso,
-                st.session_state[chat_key],
-                perfil_vista=perfil_vista,
-            )
-        st.session_state[chat_key].append({"role": "assistant", "content": resultado["respuesta"]})
-        if isinstance(resultado.get("accion_propuesta"), dict) and resultado["accion_propuesta"].get("tipo"):
-            st.session_state[pending_key] = resultado["accion_propuesta"]
-        st.rerun()
+        try:
+            with st.spinner("Analizando la información de tu empresa..."):
+                resultado = consultar_director_virtual(
+                    consulta,
+                    empresa_id,
+                    porcentaje,
+                    siguiente_paso,
+                    st.session_state[chat_key],
+                    perfil_vista=perfil_vista,
+                )
+            respuesta = resultado.get("respuesta") or "No se recibió una respuesta del Director Virtual."
+            st.session_state[chat_key].append({"role": "assistant", "content": respuesta})
+            accion = resultado.get("accion_propuesta")
+            if isinstance(accion, dict) and accion.get("tipo"):
+                st.session_state[pending_key] = accion
+        except Exception as exc:
+            st.session_state[chat_key].append({
+                "role": "assistant",
+                "content": f"No pude completar la consulta. Detalle: {exc}",
+            })
 
-    if st.button("Limpiar conversación", key=f"dialog_clear_{empresa_id}"):
-        st.session_state.pop(chat_key, None)
+    # La propuesta se presenta después de procesar la consulta, sin forzar un rerun completo.
+    accion_pendiente = st.session_state.get(pending_key)
+    if accion_pendiente:
+        with propuesta_container:
+            st.warning(f"**Propuesta pendiente:** {accion_pendiente.get('titulo', 'Cambio propuesto')}")
+            st.write(accion_pendiente.get("resumen", ""))
+            with st.expander("Ver detalles de la propuesta"):
+                st.json(accion_pendiente.get("datos", {}))
+            if puede_editar:
+                col_aprobar, col_rechazar = st.columns(2)
+                with col_aprobar:
+                    if st.button(
+                        "Aprobar y aplicar",
+                        key=f"dialog_approve_{empresa_id}",
+                        type="primary",
+                        use_container_width=True,
+                    ):
+                        try:
+                            mensaje = _aplicar_accion_aprobada(empresa_id, accion_pendiente)
+                            st.session_state.pop(pending_key, None)
+                            st.success(mensaje)
+                        except Exception as exc:
+                            st.error(f"No se pudo aplicar la propuesta: {exc}")
+                with col_rechazar:
+                    if st.button(
+                        "Rechazar propuesta",
+                        key=f"dialog_reject_{empresa_id}",
+                        use_container_width=True,
+                    ):
+                        st.session_state.pop(pending_key, None)
+            else:
+                st.info("Tu permiso actual es de solo lectura. Puedes revisar la propuesta, pero no aprobar cambios.")
+
+    limpiar = st.button("Limpiar conversación", key=f"dialog_clear_{empresa_id}")
+    if limpiar:
+        st.session_state[chat_key] = [mensaje_bienvenida]
         st.session_state.pop(pending_key, None)
-        st.rerun()
 
+    # Se dibuja al final dentro del espacio reservado, con los mensajes recién recibidos.
+    with chat_container:
+        for msg in st.session_state[chat_key][-8:]:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
 
 def render_asistente_guia(
     empresa_id,
