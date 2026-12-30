@@ -1227,24 +1227,15 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
                 f"${row['costo']:,.2f}"
             ])
         
-        for i in range(0, len(datos_oper_full), chunk_size):
-            chunk = datos_oper_full[i:i+chunk_size]
-            if i == 0:
-                create_professional_table(doc, chunk[0], chunk[1:], col_widths=[1.25, 5, 6.25, 2, 3, 2.5])
-            else:
-                # Continuación sin encabezado
-                table = doc.add_table(rows=len(chunk), cols=len(chunk[0]))
-                table.style = 'Table Grid'
-                for row_idx, row_data in enumerate(chunk):
-                    for col_idx, cell_text in enumerate(row_data):
-                        cell = table.rows[row_idx].cells[col_idx]
-                        cell.text = str(cell_text)
-                        # Formato
-                        for paragraph in cell.paragraphs:
-                            for run in paragraph.runs:
-                                run.font.name = 'Helvetica'
-                                run.font.size = Pt(9)
-            if i + chunk_size < len(datos_oper_full):
+        for i in range(0, len(datos_oper_full) - 1, chunk_size):
+            chunk = datos_oper_full[i + 1:i + 1 + chunk_size]
+            create_professional_table(
+                doc,
+                datos_oper_full[0],
+                chunk,
+                col_widths=[1.25, 5, 6.25, 2, 3, 2.5]
+            )
+            if i + chunk_size < len(datos_oper_full) - 1:
                 add_page_break(doc)
     
     # Anexo D: CMI Completo
