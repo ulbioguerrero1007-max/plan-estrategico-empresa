@@ -583,9 +583,18 @@ Responde ÚNICAMENTE con un objeto JSON válido con estas claves exactas:
 
     parsed = _extraer_json_de_respuesta(raw)
     if isinstance(parsed, dict) and parsed.get("respuesta"):
+        accion = parsed.get("accion_propuesta")
+        tipos_permitidos = {"actualizar_cultura", "agregar_estrategia"}
+        if (
+            not screen_context.get("puede_editar", False)
+            or not isinstance(accion, dict)
+            or accion.get("tipo") not in tipos_permitidos
+            or accion.get("tipo") != acciones_permitidas
+        ):
+            accion = None
         return {
             "respuesta": str(parsed.get("respuesta", "")).strip(),
-            "accion_propuesta": parsed.get("accion_propuesta"),
+            "accion_propuesta": accion,
         }
 
     return {"respuesta": raw, "accion_propuesta": None}
