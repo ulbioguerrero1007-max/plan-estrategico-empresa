@@ -9,6 +9,7 @@ from services.supabase_service import (
     supabase,
 )
 from ui.assistant import render_asistente_guia
+from ui.agent_context import set_page_agent_context
 from ui.auth import pantalla_acceso
 from ui.context import set_active_context
 from ui.progress_tracker import calcular_progreso_plan, render_barra_progreso
@@ -32,6 +33,24 @@ st.set_page_config(
 )
 inject_custom_css()
 
+
+
+def _render_page_with_agent(page_key, render_fn):
+    """Inyecta el contexto de pantalla antes de renderizar cada módulo."""
+    ctx = st.session_state.get("_app_ctx", {})
+    page_context = set_page_agent_context(ctx, page_key)
+    st.session_state["_app_ctx"] = ctx
+
+    render_asistente_guia(
+        ctx["empresa_id"],
+        ctx.get("empresa_seleccionada") or ctx.get("empresa_data", {}).get("nombre", "Empresa"),
+        ctx.get("progreso_res", (0, [], ""))[0],
+        ctx.get("progreso_res", (0, [], ""))[2],
+        puede_editar=ctx.get("puede_editar", False),
+        perfil_vista=ctx.get("perfil_vista", "Empresario"),
+        screen_context=page_context,
+    )
+    render_fn()
 
 def aplicacion_principal():
     with st.sidebar:
@@ -258,21 +277,11 @@ def aplicacion_principal():
     )
     render_barra_progreso(empresa_id, empresa_data, precomputed=progreso_res)
 
-    # Acceso compacto al Director Virtual; el chat se abre solo cuando el usuario lo solicita.
-    render_asistente_guia(
-        empresa_id,
-        empresa_seleccionada or empresa_data.get("nombre", "Empresa"),
-        porcentaje_plan,
-        mensaje_siguiente,
-        puede_editar=puede_editar,
-        perfil_vista=perfil_vista,
-    )
-
     pg = st.navigation(
         {
             "Inicio": [
                 st.Page(
-                    render_centro_estrategico,
+                    lambda: _render_page_with_agent("centro", render_centro_estrategico),
                     title="Centro Estratégico",
                     icon="🏛️",
                     url_path="centro-estrategico",
@@ -280,19 +289,19 @@ def aplicacion_principal():
                 )
             ],
             "Planificación": [
-                st.Page(render_introduccion, title="1. Introducción y Cultura", icon="📋", url_path="introduccion"),
-                st.Page(render_diagnostico, title="2. Diagnóstico Situacional", icon="🔍", url_path="diagnostico"),
-                st.Page(render_estrategia, title="3. Formulación de Estrategias", icon="🎯", url_path="estrategia"),
-                st.Page(render_planes, title="4. Planes Funcionales", icon="📑", url_path="planes"),
+                st.Page(lambda: _render_page_with_agent("introduccion", render_introduccion), title="1. Introducción y Cultura", icon="📋", url_path="introduccion"),
+                st.Page(lambda: _render_page_with_agent("diagnostico", render_diagnostico), title="2. Diagnóstico Situacional", icon="🔍", url_path="diagnostico"),
+                st.Page(lambda: _render_page_with_agent("estrategia", render_estrategia), title="3. Formulación de Estrategias", icon="🎯", url_path="estrategia"),
+                st.Page(lambda: _render_page_with_agent("planes", render_planes), title="4. Planes Funcionales", icon="📑", url_path="planes"),
             ],
             "Control y Finanzas": [
-                st.Page(render_cmi, title="5. CMI / Indicadores", icon="📊", url_path="cmi"),
-                st.Page(render_semaforizacion, title="6. Semaforización", icon="🚦", url_path="semaforizacion"),
-                st.Page(render_operativizacion, title="7. Operativización y Finanzas", icon="💰", url_path="operativizacion"),
+                st.Page(lambda: _render_page_with_agent("cmi", render_cmi), title="5. CMI / Indicadores", icon="📊", url_path="cmi"),
+                st.Page(lambda: _render_page_with_agent("semaforizacion", render_semaforizacion), title="6. Semaforización", icon="🚦", url_path="semaforizacion"),
+                st.Page(lambda: _render_page_with_agent("operativizacion", render_operativizacion), title="7. Operativización y Finanzas", icon="💰", url_path="operativizacion"),
             ],
             "Resultados": [
-                st.Page(render_dashboard, title="8. Dashboard BI", icon="📈", url_path="dashboard"),
-                st.Page(render_exportacion, title="9. Resumen y Exportación", icon="📄", url_path="exportacion"),
+                st.Page(lambda: _render_page_with_agent("dashboard", render_dashboard), title="8. Dashboard BI", icon="📈", url_path="dashboard"),
+                st.Page(lambda: _render_page_with_agent("exportacion", render_exportacion), title="9. Resumen y Exportación", icon="📄", url_path="exportacion"),
             ],
         }
     )
