@@ -391,7 +391,7 @@ def create_professional_table(data, col_widths=None, has_header=True):
                 wrapped_row.append(Paragraph(safe_text or " ", header_style if has_header and row_index == 0 else body_style))
         wrapped_data.append(wrapped_row)
 
-    table = Table(wrapped_data, colWidths=widths, repeatRows=1 if has_header else 0, splitByRow=1, hAlign="LEFT")
+    table = Table(wrapped_data, colWidths=widths, repeatRows=1 if has_header else 0, splitByRow=1, splitInRow=1, hAlign="LEFT")
     style_commands = [
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 6),
