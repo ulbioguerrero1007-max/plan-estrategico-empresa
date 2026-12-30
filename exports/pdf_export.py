@@ -230,7 +230,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
     if not df_pest.empty:
         story.append(Paragraph("Factores Críticos del Entorno", styles['Heading2Enhanced']))
         
-        pest_criticos = df_pest.nlargest(3, 'valor_ponderado')
+        pest_criticos = df_pest.assign(_impacto_abs=pd.to_numeric(df_pest['valor_ponderado'], errors='coerce').abs()).nlargest(3, '_impacto_abs')
         factores_texto = []
         for _, row in pest_criticos.iterrows():
             factores_texto.append(f"<b>{row['categoria']}</b>: {row['factor']}")
@@ -327,7 +327,22 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
             )
         
         story.append(Paragraph(recomendacion, styles['BodyTextEnhanced']))
-    
+
+    story.append(Paragraph("Ficha de ejecución del plan", styles['Heading2Enhanced']))
+    datos_ejecucion = [
+        ['Dimensión', 'Resultado'],
+        ['Estrategias formuladas', str(len(df_estrategias))],
+        ['Actividades operativizadas', str(len(df_oper))],
+        ['Inversión operativa registrada', f"${total_costo:,.2f}"],
+        ['Postura estratégica', estrategia_principal or 'No determinada'],
+    ]
+    story.append(create_professional_table(datos_ejecucion, col_widths=[2.2*inch, 3.8*inch]))
+    story.append(Paragraph(
+        "Esta ficha conecta la decisión estratégica con su despliegue operativo y los recursos registrados. "
+        "Los valores corresponden a la información disponible en el sistema al momento de generar el documento.",
+        styles['BodyTextNoIndent']
+    ))
+
     story.append(PageBreak())
     
     # ============================================
