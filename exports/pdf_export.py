@@ -451,8 +451,8 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         datos_made_resumen = [['Variable', 'Factor', 'Rating', 'Ponderacion']]
         for _, row in df_made.head(10).iterrows():
             datos_made_resumen.append([
-                limpiar_para_paragraph(str(row.get('variable', '')))[:20],
-                limpiar_para_paragraph(str(row.get('factor', '')))[:30],
+                limpiar_para_paragraph(str(row.get('variable', '')),
+                limpiar_para_paragraph(str(row.get('factor', '')),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%"
             ])
@@ -487,8 +487,8 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         datos_madi_resumen = [['Variable', 'Factor', 'Rating', 'Ponderacion']]
         for _, row in df_madi.head(10).iterrows():
             datos_madi_resumen.append([
-                limpiar_para_paragraph(str(row.get('variable', '')))[:20],
-                limpiar_para_paragraph(str(row.get('factor', '')))[:30],
+                limpiar_para_paragraph(str(row.get('variable', '')),
+                limpiar_para_paragraph(str(row.get('factor', '')),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%"
             ])
@@ -521,7 +521,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         for _, row in df_pest.head(15).iterrows():
             datos_pest_resumen.append([
                 limpiar_para_paragraph(str(row.get('categoria', ''))),
-                limpiar_para_paragraph(str(row.get('factor', '')))[:35] + '...' if len(str(row.get('factor', ''))) > 35 else limpiar_para_paragraph(str(row.get('factor', ''))),
+                limpiar_para_paragraph(str(row.get('factor', '')),
                 limpiar_para_paragraph(str(row.get('tipo_foda', ''))),
                 str(row.get('puntaje', '')),
                 f"{row.get('valor_ponderado', 0):.2f}"
@@ -566,8 +566,8 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         for _, row in df_foda.head(20).iterrows():
             datos_foda_resumen.append([
                 limpiar_para_paragraph(str(row.get('cuadrante', ''))),
-                limpiar_para_paragraph(str(row.get('factor_fila', '')))[:30] + '...' if len(str(row.get('factor_fila', ''))) > 30 else limpiar_para_paragraph(str(row.get('factor_fila', ''))),
-                limpiar_para_paragraph(str(row.get('factor_columna', '')))[:30] + '...' if len(str(row.get('factor_columna', ''))) > 30 else limpiar_para_paragraph(str(row.get('factor_columna', ''))),
+                limpiar_para_paragraph(str(row.get('factor_fila', '')),
+                limpiar_para_paragraph(str(row.get('factor_columna', '')),
                 str(row.get('impacto', ''))
             ])
         
@@ -707,7 +707,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         except Exception as e:
             # Fallback: texto plano
             print(f"Error parseando planes maestros: {e}")
-            texto_planes = limpiar_para_paragraph(planes_maestros, max_length=2000)
+            texto_planes = limpiar_para_paragraph(planes_maestros)
             # Dividir en chunks si es muy largo
             chunks = [texto_planes[i:i+500] for i in range(0, len(texto_planes), 500)]
             for chunk in chunks:
@@ -751,8 +751,8 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         datos_oper = [['Estrategia', 'Actividad', 'Plazo', 'Responsable', 'Costo']]
         for _, row in df_oper.head(30).iterrows():  # Mostrar primeras 30 para no sobrecargar
             datos_oper.append([
-                str(row['estrategia_nombre'])[:25] + '...' if len(str(row['estrategia_nombre'])) > 25 else str(row['estrategia_nombre']),
-                str(row['descripcion_actividad'])[:35] + '...' if len(str(row['descripcion_actividad'])) > 35 else str(row['descripcion_actividad']),
+                str(row['estrategia_nombre']),
+                str(row['descripcion_actividad']),
                 row['plazo'] or 'Pendiente',
                 row['responsable'] or 'Sin asignar',
                 f"${row['costo']:,.2f}"
@@ -826,9 +826,9 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
             for _, row in df_cmi.head(15).iterrows():
                 limites = f"LI:{row.get('LI','')} LC:{row.get('LC','')} LS:{row.get('LS','')}"
                 datos_cmi.append([
-                    str(row['Estrategia'])[:35] + '...' if len(str(row['Estrategia'])) > 35 else str(row['Estrategia']),
+                    str(row['Estrategia']),
                     row['Perspectiva'],
-                    str(row['KPIs'])[:30] + '...' if len(str(row['KPIs'])) > 30 else str(row['KPIs']),
+                    str(row['KPIs']),
                     row['Frecuencia'],
                     limites
                 ])
@@ -882,12 +882,12 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         datos_made_full = [['Variable', 'Factor', 'Producto', 'Precio', 'Plaza', 'Promoción', 'Rating', 'Peso %', 'Valor']]
         for _, row in df_made.iterrows():
             datos_made_full.append([
-                str(row.get('variable', ''))[:15],
-                str(row.get('factor', ''))[:25],
-                str(row.get('producto', ''))[:10],
-                str(row.get('precio', ''))[:10],
-                str(row.get('plaza', ''))[:10],
-                str(row.get('promocion', ''))[:10],
+                str(row.get('variable', '')),
+                str(row.get('factor', '')),
+                str(row.get('producto', '')),
+                str(row.get('precio', '')),
+                str(row.get('plaza', '')),
+                str(row.get('promocion', '')),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%",
                 str(row.get('valor', ''))
@@ -904,12 +904,12 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         datos_madi_full = [['Variable', 'Factor', 'Producto', 'Precio', 'Plaza', 'Promoción', 'Rating', 'Peso %', 'Valor']]
         for _, row in df_madi.iterrows():
             datos_madi_full.append([
-                str(row.get('variable', ''))[:15],
-                str(row.get('factor', ''))[:25],
-                str(row.get('producto', ''))[:10],
-                str(row.get('precio', ''))[:10],
-                str(row.get('plaza', ''))[:10],
-                str(row.get('promocion', ''))[:10],
+                str(row.get('variable', '')),
+                str(row.get('factor', '')),
+                str(row.get('producto', '')),
+                str(row.get('precio', '')),
+                str(row.get('plaza', '')),
+                str(row.get('promocion', '')),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%",
                 str(row.get('valor', ''))
@@ -927,7 +927,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         for _, row in df_pest.iterrows():
             datos_pest_full.append([
                 row['categoria'],
-                str(row['factor'])[:40] + '...' if len(str(row['factor'])) > 40 else str(row['factor']),
+                str(row['factor']),
                 row['tipo_foda'],
                 str(row['puntaje']),
                 f"{row['importancia']}%",
@@ -1068,8 +1068,8 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         for idx, row in df_oper.iterrows():
             datos_oper_full.append([
                 str(idx + 1),
-                str(row['estrategia_nombre'])[:30] + '...' if len(str(row['estrategia_nombre'])) > 30 else str(row['estrategia_nombre']),
-                str(row['descripcion_actividad'])[:40] + '...' if len(str(row['descripcion_actividad'])) > 40 else str(row['descripcion_actividad']),
+                str(row['estrategia_nombre']),
+                str(row['descripcion_actividad']),
                 row['plazo'] or 'Pendiente',
                 row['responsable'] or 'Sin asignar',
                 f"${row['costo']:,.2f}"
