@@ -48,8 +48,10 @@ def _dialog_director_virtual(
     siguiente_paso,
     puede_editar,
     perfil_vista,
+    screen_context=None,
 ):
-    """Ventana bajo demanda: el asistente no ocupa espacio en el panel principal."""
+    """Ventana bajo demanda con contexto del módulo activo."""
+
     chat_key = f"guia_chat_{empresa_id}"
     pending_key = f"director_pending_{empresa_id}"
 
@@ -64,16 +66,19 @@ def _dialog_director_virtual(
     if chat_key not in st.session_state:
         st.session_state[chat_key] = [mensaje_bienvenida]
 
-    st.caption("Asesoría estratégica bajo demanda. Ningún cambio se guarda sin tu aprobación.")
+    screen_context = screen_context or {}
+    modulo_actual = screen_context.get("modulo", "Centro Estratégico")
+    st.caption(
+        f"Contexto activo: **{modulo_actual}** · Asesoría bajo demanda. "
+        "Ningún cambio se guarda sin tu aprobación."
+    )
 
     # Los contenedores se reservan antes del formulario para conservar el orden visual.
     propuesta_container = st.container()
-    st.markdown("**Consultas rápidas**")
-    preguntas_rapidas = [
+    st.markdown("**Sugerencias para esta pantalla**")
+    preguntas_rapidas = screen_context.get("preguntas_rapidas") or [
         ("¿Qué hago ahora?", "¿Qué paso me recomiendas hacer ahora según mi avance actual y por qué?"),
-        ("Mejorar misión y visión", "Redacta una propuesta realista de Misión y Visión mejoradas para mi empresa y envíamela para aprobar."),
-        ("Sugerir una estrategia", "Propón una estrategia concreta de alto impacto para mi empresa y envíamela para aprobar."),
-        ("Interpretar indicadores", "¿Cómo interpreto el VPN, la relación Costo-Beneficio y el Payback en mi plan?"),
+        ("Revisar mi plan", "¿Qué aspectos debería revisar para mejorar la coherencia de mi plan?"),
     ]
     cols = st.columns(2)
     pregunta_seleccionada = None
@@ -104,6 +109,7 @@ def _dialog_director_virtual(
                     siguiente_paso,
                     st.session_state[chat_key],
                     perfil_vista=perfil_vista,
+                    screen_context=screen_context,
                 )
             respuesta = resultado.get("respuesta") or "No se recibió una respuesta del Director Virtual."
             st.session_state[chat_key].append({"role": "assistant", "content": respuesta})
@@ -167,8 +173,9 @@ def render_asistente_guia(
     siguiente_paso,
     puede_editar=True,
     perfil_vista="Empresario",
+    screen_context=None,
 ):
-    """Muestra solo un acceso compacto; el chat aparece al solicitarlo."""
+    """Muestra un acceso compacto contextual; el chat aparece al solicitarlo."""
     pending_key = f"director_pending_{empresa_id}"
     pendiente = st.session_state.get(pending_key)
     etiqueta = "🧭 Director Virtual"
@@ -193,4 +200,5 @@ def render_asistente_guia(
             siguiente_paso,
             puede_editar,
             perfil_vista,
+            screen_context,
         )
