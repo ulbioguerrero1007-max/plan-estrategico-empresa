@@ -372,7 +372,7 @@ def create_professional_table(data, col_widths=None, has_header=True):
     body_style = ParagraphStyle(
         "PdfTableBody", fontName=Typography.FONT_MAIN, fontSize=8.5,
         leading=10.5, textColor=ColorPalette.TEXT_PRIMARY, alignment=0,
-        spaceAfter=0, wordWrap="CJK"
+        spaceAfter=0, wordWrap="LTR"
     )
     header_style = ParagraphStyle(
         "PdfTableHeader", parent=body_style, fontName=Typography.FONT_BOLD,
