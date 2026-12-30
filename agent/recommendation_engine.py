@@ -1,0 +1,25 @@
+"""Motor local de recomendaciones; no invoca modelos generativos."""
+
+
+def generar_recomendaciones(observaciones, limite=3):
+    recomendaciones = []
+    for item in observaciones or []:
+        if item.get("id") == "strategies_without_execution":
+            accion = "Abre Ejecución y vincula cada estrategia prioritaria con actividades, responsables y plazos."
+        elif item.get("id") == "activities_without_owner":
+            accion = "Revisa la lista completa de actividades y asigna un responsable cuando corresponda."
+        elif item.get("id") == "strategies_without_cmi":
+            accion = "Define indicadores, fórmulas, metas y frecuencia de medición en el CMI."
+        elif item.get("id") == "company_identity_incomplete":
+            accion = "Completa los campos de identidad pendientes en el espacio Empresa."
+        else:
+            accion = "Revisa la evidencia y define el siguiente paso con el equipo."
+        recomendaciones.append({
+            **item,
+            "recomendacion": accion,
+            "explicacion": (
+                f"Se detectó en {item.get('modulo', 'el plan')}. "
+                f"Evidencia: {item.get('evidencia', 'contexto disponible')}."
+            ),
+        })
+    return recomendaciones[:max(0, int(limite))]
