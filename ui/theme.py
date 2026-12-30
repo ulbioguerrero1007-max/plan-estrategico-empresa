@@ -93,6 +93,29 @@ def inject_custom_css():
         .ep-callout-text { font:700 .96rem 'Manrope';color:#1d4540;line-height:1.45; }
         .ep-number { font:800 1.65rem 'Manrope';color:#142f38; }
         .ep-muted { color:#718586;font-size:.8rem; }
+        .st-key-ep-director-panel {
+            position: sticky;
+            top: 4.25rem;
+            align-self: flex-start;
+            max-height: calc(100vh - 5.25rem);
+            overflow-y: auto;
+            padding: 17px 18px;
+            background: #ffffff;
+            border: 1px solid var(--ep-border);
+            border-radius: 17px;
+            box-shadow: 0 7px 24px rgba(16,43,53,.055);
+        }
+        .st-key-ep-director-panel h3 {
+            margin-top: 0;
+            font-size: 1.08rem;
+        }
+        @media (max-width: 1050px) {
+            .st-key-ep-director-panel {
+                position: static;
+                max-height: none;
+                margin-top: 1rem;
+            }
+        }
         </style>
         """,
         unsafe_allow_html=True,
