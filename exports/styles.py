@@ -473,7 +473,7 @@ def parsear_texto_a_story(texto, styles):
             
             # Crear elementos de lista con indentacion
             for item in items_lista:
-                item_limpio = limpiar_para_paragraph(item, max_length=300)
+                item_limpio = limpiar_para_paragraph(item)
                 if item_limpio:
                     # Usar estilo de lista con sangria
                     elementos.append(Paragraph(f"        - {item_limpio}", styles['APA_List']))
@@ -503,7 +503,7 @@ def parsear_texto_a_story(texto, styles):
         
         # Unir lineas del parrafo (wrapping natural del texto)
         parrafo_completo = ' '.join(parrafo_lineas)
-        parrafo_limpio = limpiar_para_paragraph(parrafo_completo, max_length=800)
+        parrafo_limpio = limpiar_para_paragraph(parrafo_completo)
         
         if parrafo_limpio and len(parrafo_limpio) > 5:
             elementos.append(Paragraph(parrafo_limpio, styles['BodyTextEnhanced']))
@@ -535,13 +535,13 @@ def agregar_analisis_estructurado(story, titulo_seccion, contenido_analisis, sty
                 story.append(elem)
         else:
             # Fallback: si el parseo devuelve vacio, agregar como parrafo simple
-            texto_limpio = limpiar_para_paragraph(contenido_analisis, max_length=1000)
+            texto_limpio = limpiar_para_paragraph(contenido_analisis)
             story.append(Paragraph(texto_limpio, styles['BodyTextEnhanced']))
             story.append(Spacer(1, 0.1*inch))
             
     except Exception as e:
         # Si falla el parseo, agregar texto plano
         print(f"Error parseando analisis '{titulo_seccion}': {e}")
-        texto_fallback = limpiar_para_paragraph(str(contenido_analisis)[:500])
+        texto_fallback = limpiar_para_paragraph(str(contenido_analisis))
         story.append(Paragraph(texto_fallback, styles['BodyTextEnhanced']))
         story.append(Spacer(1, 0.1*inch))
