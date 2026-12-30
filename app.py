@@ -180,28 +180,54 @@ def aplicacion_principal():
                                 except Exception as e:
                                     st.error(f"Error: {str(e)[:50]}")
 
-            if "confirmar_eliminacion" not in st.session_state:
-                st.session_state.confirmar_eliminacion = False
+            confirmacion_key = "confirmar_eliminacion_empresa_id"
+            empresa_en_confirmacion = st.session_state.get(confirmacion_key)
 
-            if not st.session_state.confirmar_eliminacion:
-                if st.button("❌ Eliminar Empresa"):
-                    st.session_state.confirmar_eliminacion = True
+            # Una confirmación solo es válida para la empresa en la que se inició.
+            if empresa_en_confirmacion and empresa_en_confirmacion != empresa_id:
+                st.session_state.pop(confirmacion_key, None)
+                empresa_en_confirmacion = None
+
+            if empresa_en_confirmacion != empresa_id:
+                if st.button("❌ Eliminar Empresa", key=f"solicitar_eliminar_{empresa_id}"):
+                    st.session_state[confirmacion_key] = empresa_id
                     st.rerun()
             else:
-                st.error(f"⚠️ ¿Eliminar '{empresa_seleccionada}'?")
+                st.error(f"⚠️ ¿Eliminar '{empresa_seleccionada}' y sus datos asociados?")
                 col_c1, col_c2 = st.columns(2)
                 with col_c1:
-                    if st.button("✅ SÍ, Eliminar", type="primary", use_container_width=True):
+                    if st.button(
+                        "✅ SÍ, Eliminar",
+                        key=f"confirmar_eliminar_{empresa_id}",
+                        type="primary",
+                        use_container_width=True,
+                    ):
                         try:
+                            # Revalidar propiedad justo antes de ejecutar una operación destructiva.
+                            empresa_actual = get_datos_empresa(empresa_id)
+                            usuario_actual = st.session_state.get("user")
+                            if (
+                                not empresa_actual
+                                or not usuario_actual
+                                or empresa_actual.get("propietario_id") != usuario_actual.id
+                            ):
+                                raise PermissionError(
+                                    "No se pudo validar que seas propietario de esta empresa."
+                                )
+
                             eliminar_empresa_segura(empresa_id)
-                            st.session_state.confirmar_eliminacion = False
+                            st.session_state.pop(confirmacion_key, None)
                             st.success("Empresa eliminada.")
                             st.rerun()
                         except Exception as e:
-                            st.error(f"Error al eliminar: {e}")
+                            st.error(f"No se eliminó la empresa: {e}")
                 with col_c2:
-                    if st.button("❌ Cancelar", use_container_width=True):
-                        st.session_state.confirmar_eliminacion = False
+                    if st.button(
+                        "❌ Cancelar",
+                        key=f"cancelar_eliminar_{empresa_id}",
+                        use_container_width=True,
+                    ):
+                        st.session_state.pop(confirmacion_key, None)
                         st.rerun()
 
     if not empresa_id:
