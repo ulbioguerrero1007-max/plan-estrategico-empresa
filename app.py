@@ -32,7 +32,7 @@ inject_custom_css()
 
 
 def _render_page_with_agent(page_key, render_fn):
-    """Inyecta el contexto de pantalla antes de renderizar cada módulo."""
+    """Renderiza el módulo y carga el contexto del Director según la subpantalla activa."""
     ctx = st.session_state.get("_app_ctx", {})
 
     # Espacio de trabajo en dos zonas: contenido principal y Director Virtual.
