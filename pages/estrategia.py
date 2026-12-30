@@ -15,6 +15,13 @@ def render():
         key="workspace_estrategia_section",
         label_visibility="collapsed",
     )
+    page_keys = {
+        "Formulación": "estrategia",
+        "Planes funcionales": "planes",
+        "CMI e indicadores": "cmi",
+    }
+    st.session_state["_director_page_key"] = page_keys[seccion]
+
     if seccion == "Formulación":
         render_formulacion()
     elif seccion == "Planes funcionales":
