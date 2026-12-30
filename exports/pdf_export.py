@@ -478,12 +478,10 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         
         # Analisis de IA con formato estructurado
         analisis_made = empresa.get('analisis_made', '')
-        agregar_analisis_estructurado(
-            story, 
-            "Analisis de Marketing Interno", 
-            analisis_made, 
-            styles
-        )
+        story.append(Paragraph(
+            "La interpretación ampliada de esta matriz se presenta en el Anexo E.",
+            styles['BodyTextNoIndent']
+        ))
     
     story.append(Spacer(1, 0.2*inch))
     
@@ -514,12 +512,10 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         
         # Analisis de IA con formato estructurado
         analisis_madi = empresa.get('analisis_madi', '')
-        agregar_analisis_estructurado(
-            story, 
-            "Analisis de Marketing Externo", 
-            analisis_madi, 
-            styles
-        )
+        story.append(Paragraph(
+            "La interpretación ampliada de esta matriz se presenta en el Anexo E.",
+            styles['BodyTextNoIndent']
+        ))
     
     story.append(Spacer(1, 0.2*inch))
     
@@ -558,12 +554,10 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         
         # Analisis de IA con formato estructurado
         analisis_pest = empresa.get('analisis_pest', '')
-        agregar_analisis_estructurado(
-            story, 
-            "Interpretacion del Analisis PEST", 
-            analisis_pest, 
-            styles
-        )
+        story.append(Paragraph(
+            "La interpretación ampliada de esta matriz se presenta en el Anexo E.",
+            styles['BodyTextNoIndent']
+        ))
     
     story.append(Spacer(1, 0.2*inch))
     
@@ -624,12 +618,10 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         
         # Analisis de IA con formato estructurado
         analisis_foda_texto = empresa.get('analisis_foda', '')
-        agregar_analisis_estructurado(
-            story, 
-            "Interpretacion del Analisis FODA", 
-            analisis_foda_texto, 
-            styles
-        )
+        story.append(Paragraph(
+            "La interpretación ampliada de esta matriz se presenta en el Anexo E.",
+            styles['BodyTextNoIndent']
+        ))
     
     story.append(PageBreak())
     
@@ -1103,6 +1095,25 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
                 story.append(PageBreak())
     
     
+    # Anexo E: Interpretaciones ampliadas generadas para cada diagnóstico
+    analisis_ampliados = [
+        ("E.1 Análisis de Marketing Interno (MADE)", empresa.get('analisis_made', '')),
+        ("E.2 Análisis de Marketing Externo (MADI)", empresa.get('analisis_madi', '')),
+        ("E.3 Interpretación del Análisis PEST", empresa.get('analisis_pest', '')),
+        ("E.4 Interpretación del Análisis FODA", empresa.get('analisis_foda', '')),
+    ]
+    if any(str(contenido or '').strip() for _, contenido in analisis_ampliados):
+        story.append(PageBreak())
+        story.append(Paragraph("ANEXO E. INTERPRETACIONES AMPLIADAS DEL DIAGNÓSTICO", styles['Heading1Enhanced']))
+        story.append(Paragraph(
+            "Se conserva aquí el desarrollo analítico completo de cada matriz para consulta técnica, "
+            "sin interrumpir la lectura ejecutiva del plan principal.",
+            styles['BodyTextEnhanced']
+        ))
+        for titulo_analisis, contenido_analisis in analisis_ampliados:
+            if str(contenido_analisis or '').strip():
+                agregar_analisis_estructurado(story, titulo_analisis, contenido_analisis, styles)
+
     # Construir el PDF con manejo de errores mejorado
     try:
         from reportlab.platypus import PageTemplate
