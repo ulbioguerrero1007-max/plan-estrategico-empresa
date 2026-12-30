@@ -276,40 +276,35 @@ def reemplazar_filas_seguro(tabla, empresa_id, nuevas_filas, tipo_matriz=None):
                 ]
                 try:
                     supabase.table(tabla).insert(filas_restaurar).execute()
-                except Exception:
-                    pass
-            raise err
+                except Exception as restore_err:
+                    raise RuntimeError(
+                        f"Falló la inserción en '{tabla}' y también la restauración "
+                        f"del respaldo de la empresa {empresa_id}. "
+                        "Se requiere revisar la tabla antes de volver a guardar."
+                    ) from restore_err
+            raise
 
 
 def eliminar_empresa_segura(empresa_id):
     """
-    Elimina una empresa y todas sus dependencias usando RPC atómica si existe,
-    con respaldo ordenado de tablas hijas si la RPC aún no se ejecutó en Supabase.
+    Elimina una empresa mediante una función RPC transaccional.
+    No ejecuta borrados parciales como alternativa: si la RPC no existe o falla,
+    la operación se detiene y el error se comunica al usuario.
     """
     if not supabase or not empresa_id:
         raise RuntimeError("Conexión o empresa_id inválido.")
 
     try:
-        supabase.rpc("eliminar_empresa_completa", {"p_empresa_id": empresa_id}).execute()
-        return True
-    except Exception:
-        # Fallback ordenado si la RPC aún no fue creada en Supabase
-        tablas_hijas = [
-            "operativizacion",
-            "estrategias_generadas",
-            "foda_cruzado",
-            "matrices",
-            "matriz_marketing",
-            "perdida_ganancia",
-            "proyeccion_financiera",
-            "analisis_costo_beneficio",
-            "empresas_compartidas",
-        ]
-        for tabla in tablas_hijas:
-            try:
-                supabase.table(tabla).delete().eq("empresa_id", empresa_id).execute()
-            except Exception:
-                pass
-        supabase.table("empresas").delete().eq("id", empresa_id).execute()
-        return True
+        respuesta = supabase.rpc(
+            "eliminar_empresa_completa",
+            {"p_empresa_id": empresa_id},
+        ).execute()
+    except Exception as err:
+        raise RuntimeError(
+            "No se pudo ejecutar la eliminación transaccional. "
+            "No se realizó el borrado alternativo de tablas. "
+            "Verifica que la función eliminar_empresa_completa exista en Supabase "
+            "y que el usuario tenga autorización."
+        ) from err
 
+    return True
