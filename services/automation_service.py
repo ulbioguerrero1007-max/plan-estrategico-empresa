@@ -84,15 +84,8 @@ def auditar_coherencia_plan(empresa_id, empresa_data=None):
     elif not df_oper.empty:
         costos = pd.to_numeric(df_oper.get("costo"), errors="coerce").fillna(0)
         presupuesto_total = float(costos.sum())
-        if presupuesto_total == 0:
-            penalizacion += 10
-            alertas.append(
-                {
-                    "nivel": "info",
-                    "modulo": "Presupuesto Operativo",
-                    "mensaje": "Todas las actividades operativas tienen costo $0.00; asigna montos realistas.",
-                }
-            )
+        # Un costo de $0.00 puede ser intencional o estar pendiente de asignación.
+        # No se penaliza ni se interpreta como error financiero automáticamente.
 
     # 4. Operativización -> Finanzas (P&G y Costo-Beneficio)
     if presupuesto_total > 0:
