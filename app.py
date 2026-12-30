@@ -14,16 +14,12 @@ from ui.auth import pantalla_acceso
 from ui.context import set_active_context
 from ui.progress_tracker import calcular_progreso_plan, render_barra_progreso
 from ui.theme import inject_custom_css, render_company_header
-from views.centro_estrategico import render_centro_estrategico
-from views.cmi import render_cmi
-from views.dashboard import render_dashboard
-from views.diagnostico import render_diagnostico
-from views.estrategia import render_estrategia
-from views.exportacion import render_exportacion
-from views.introduccion import render_introduccion
-from views.operativizacion import render_operativizacion
-from views.planes import render_planes
-from views.semaforizacion import render_semaforizacion
+from pages.centro_estrategico import render as render_centro
+from pages.empresa import render as render_empresa
+from pages.diagnostico import render as render_diagnostico_workspace
+from pages.estrategia import render as render_estrategia_workspace
+from pages.ejecucion import render as render_ejecucion
+from pages.resultados import render as render_resultados
 
 st.set_page_config(
     page_title="Estratega Pro 2.0",
@@ -312,29 +308,52 @@ def aplicacion_principal():
 
     pg = st.navigation(
         {
-            "Inicio": [
+            "Dirección": [
                 st.Page(
-                    lambda: _render_page_with_agent("centro", render_centro_estrategico),
+                    lambda: _render_page_with_agent("centro", render_centro),
                     title="Centro Estratégico",
                     icon="🏛️",
                     url_path="centro-estrategico",
                     default=True,
-                )
+                ),
+                st.Page(
+                    lambda: _render_page_with_agent("introduccion", render_empresa),
+                    title="Empresa",
+                    icon="🏢",
+                    url_path="empresa",
+                ),
             ],
-            "Planificación": [
-                st.Page(lambda: _render_page_with_agent("introduccion", render_introduccion), title="1. Introducción y Cultura", icon="📋", url_path="introduccion"),
-                st.Page(lambda: _render_page_with_agent("diagnostico", render_diagnostico), title="2. Diagnóstico Situacional", icon="🔍", url_path="diagnostico"),
-                st.Page(lambda: _render_page_with_agent("estrategia", render_estrategia), title="3. Formulación de Estrategias", icon="🎯", url_path="estrategia"),
-                st.Page(lambda: _render_page_with_agent("planes", render_planes), title="4. Planes Funcionales", icon="📑", url_path="planes"),
+            "Análisis y planificación": [
+                st.Page(
+                    lambda: _render_page_with_agent(
+                        "diagnostico", render_diagnostico_workspace
+                    ),
+                    title="Diagnóstico",
+                    icon="🔍",
+                    url_path="diagnostico",
+                ),
+                st.Page(
+                    lambda: _render_page_with_agent(
+                        "estrategia", render_estrategia_workspace
+                    ),
+                    title="Estrategia",
+                    icon="🎯",
+                    url_path="estrategia",
+                ),
             ],
-            "Control y Finanzas": [
-                st.Page(lambda: _render_page_with_agent("cmi", render_cmi), title="5. CMI / Indicadores", icon="📊", url_path="cmi"),
-                st.Page(lambda: _render_page_with_agent("semaforizacion", render_semaforizacion), title="6. Semaforización", icon="🚦", url_path="semaforizacion"),
-                st.Page(lambda: _render_page_with_agent("operativizacion", render_operativizacion), title="7. Operativización y Finanzas", icon="💰", url_path="operativizacion"),
-            ],
-            "Resultados": [
-                st.Page(lambda: _render_page_with_agent("dashboard", render_dashboard), title="8. Dashboard BI", icon="📈", url_path="dashboard"),
-                st.Page(lambda: _render_page_with_agent("exportacion", render_exportacion), title="9. Resumen y Exportación", icon="📄", url_path="exportacion"),
+            "Seguimiento": [
+                st.Page(
+                    lambda: _render_page_with_agent("operativizacion", render_ejecucion),
+                    title="Ejecución",
+                    icon="⚙️",
+                    url_path="ejecucion",
+                ),
+                st.Page(
+                    lambda: _render_page_with_agent("dashboard", render_resultados),
+                    title="Resultados",
+                    icon="📈",
+                    url_path="resultados",
+                ),
             ],
         }
     )
