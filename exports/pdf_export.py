@@ -233,7 +233,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         pest_criticos = df_pest.nlargest(3, 'valor_ponderado')
         factores_texto = []
         for _, row in pest_criticos.iterrows():
-            factores_texto.append(f"<b>{row['categoria']}</b>: {row['factor'][:100]}...")
+            factores_texto.append(f"<b>{row['categoria']}</b>: {row['factor']}")
         
         for ft in factores_texto:
             story.append(Paragraph(f"• {ft}", styles['APA_List']))
@@ -258,7 +258,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         
         for idx, row in estrategias_alta.iterrows():
             story.append(Paragraph(
-                f"<b>{row['cuadrante']} - {row['plan_asignado']}</b>: {row['estrategia'][:150]}...",
+                f"<b>{row['cuadrante']} - {row['plan_asignado']}</b>: {row['estrategia']}",
                 styles['APA_List']
             ))
     
@@ -774,7 +774,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         actividades_criticas = df_oper.nlargest(5, 'costo')
         for idx, row in actividades_criticas.iterrows():
             story.append(Paragraph(
-                f"${row['costo']:,.2f} - {row['descripcion_actividad'][:80]}... "
+                f"${row['costo']:,.2f} - {row['descripcion_actividad']} "
                 f"({row['responsable'] or 'Sin asignar'})",
                 styles['APA_List']
             ))
