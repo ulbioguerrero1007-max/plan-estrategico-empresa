@@ -73,7 +73,19 @@ def detectar_observaciones(context):
         rows = _sample(context, "operativizacion")
         if rows:
             responsibility_keys = ("responsable", "responsable_asignado", "encargado", "owner")
-            missing_owner = sum(1 for row in rows if isinstance(row, dict) and not _has_value(row, responsibility_keys))
+            has_responsibility_column = any(
+                isinstance(row, dict)
+                and any(key in row for key in responsibility_keys)
+                for row in rows
+            )
+            missing_owner = (
+                sum(
+                    1 for row in rows
+                    if isinstance(row, dict) and not _has_value(row, responsibility_keys)
+                )
+                if has_responsibility_column
+                else 0
+            )
             if missing_owner:
                 add(
                     "activities_without_owner",
