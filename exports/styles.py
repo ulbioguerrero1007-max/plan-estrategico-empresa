@@ -351,46 +351,65 @@ def create_header_footer(canvas, doc, logo_bytes=None, empresa_nombre="",
     canvas.restoreState()
 
 def create_professional_table(data, col_widths=None, has_header=True):
-    """Crea tabla con diseño profesional moderno"""
+    """Crea tablas que ajustan su ancho y envuelven el texto sin recortarlo."""
+    from html import escape
+    from reportlab.lib.styles import ParagraphStyle
+
+    if not data:
+        return Table([["Sin datos"]])
+
+    num_cols = len(data[0])
     if col_widths is None:
-        num_cols = len(data[0]) if data else 1
         col_widths = [inch * 1.5] * num_cols
-    
-    table = Table(data, colWidths=col_widths, repeatRows=1 if has_header else 0)
-    
+
+    available_width = A4[0] - 2 * inch
+    widths = [float(w) for w in col_widths]
+    total_width = sum(widths)
+    if total_width > available_width and total_width > 0:
+        factor = available_width / total_width
+        widths = [w * factor for w in widths]
+
+    body_style = ParagraphStyle(
+        "PdfTableBody", fontName=Typography.FONT_MAIN, fontSize=8.5,
+        leading=10.5, textColor=ColorPalette.TEXT_PRIMARY, alignment=0,
+        spaceAfter=0, wordWrap="CJK"
+    )
+    header_style = ParagraphStyle(
+        "PdfTableHeader", parent=body_style, fontName=Typography.FONT_BOLD,
+        fontSize=8.5, leading=10, textColor=white, alignment=1
+    )
+
+    wrapped_data = []
+    for row_index, row in enumerate(data):
+        wrapped_row = []
+        for value in row:
+            if isinstance(value, Paragraph):
+                wrapped_row.append(value)
+            else:
+                text_value = "" if value is None else str(value)
+                safe_text = escape(text_value).replace("\\n", "<br/>")
+                wrapped_row.append(Paragraph(safe_text or " ", header_style if has_header and row_index == 0 else body_style))
+        wrapped_data.append(wrapped_row)
+
+    table = Table(wrapped_data, colWidths=widths, repeatRows=1 if has_header else 0, splitByRow=1, hAlign="LEFT")
     style_commands = [
-        ('FONTNAME', (0, 0), (-1, -1), Typography.FONT_MAIN),
-        ('FONTSIZE', (0, 0), (-1, -1), 9),
-        ('TEXTCOLOR', (0, 0), (-1, -1), ColorPalette.TEXT_PRIMARY),
-        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 8),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
-        ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-        ('LINEBELOW', (0, 0), (-1, -2), 0.5, ColorPalette.BORDER),
-        ('LINEABOVE', (0, 0), (-1, 0), 1, ColorPalette.PRIMARY),
-        ('LINEBELOW', (0, -1), (-1, -1), 1, ColorPalette.PRIMARY),
-        ('GRID', (0, 0), (-1, -1), 0.25, ColorPalette.BORDER),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("GRID", (0, 0), (-1, -1), 0.25, ColorPalette.BORDER),
+        ("LINEBELOW", (0, -1), (-1, -1), 1, ColorPalette.PRIMARY),
     ]
-    
     if has_header:
         style_commands.extend([
-            ('BACKGROUND', (0, 0), (-1, 0), ColorPalette.PRIMARY),
-            ('TEXTCOLOR', (0, 0), (-1, 0), white),
-            ('FONTNAME', (0, 0), (-1, 0), Typography.FONT_BOLD),
-            ('FONTSIZE', (0, 0), (-1, 0), 10),
-            ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
-            ('TOPPADDING', (0, 0), (-1, 0), 8),
+            ("BACKGROUND", (0, 0), (-1, 0), ColorPalette.PRIMARY),
+            ("TEXTCOLOR", (0, 0), (-1, 0), white),
+            ("LINEBELOW", (0, 0), (-1, 0), 1, ColorPalette.SECONDARY),
         ])
-    
-    # Zebra striping
     for i in range(1 if has_header else 0, len(data)):
         if i % 2 == 0:
-            style_commands.append(
-                ('BACKGROUND', (0, i), (-1, i), ColorPalette.BACKGROUND_ALT)
-            )
-    
+            style_commands.append(("BACKGROUND", (0, i), (-1, i), ColorPalette.BACKGROUND_ALT))
     table.setStyle(TableStyle(style_commands))
     return table
 
