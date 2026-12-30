@@ -1,4 +1,4 @@
-"""Contexto funcional que el Director Virtual recibe según la pantalla activa."""
+"""Contexto funcional y datos de pantalla del Director Virtual."""
 
 PAGE_CONTEXTS = {
     "centro": {
@@ -109,6 +109,11 @@ def set_page_agent_context(app_context, page_key):
     page = PAGE_CONTEXTS.get(page_key, PAGE_CONTEXTS["centro"])
     context = {
         "page_key": page_key,
+        "datos_empresa": {
+            key: app_context.get("empresa_data", {}).get(key)
+            for key in ("nombre", "sector", "industria", "actividad_economica", "mision", "vision", "objetivos")
+            if app_context.get("empresa_data", {}).get(key) not in (None, "")
+        },
         "modulo": page["modulo"],
         "objetivo": page["objetivo"],
         "enfoque": page["enfoque"],
