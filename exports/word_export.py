@@ -446,6 +446,13 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
             ['Inversión Total', f"${float(datos_cb['inversion_total']):,.2f}", 'Requerimiento de capital'],
         ]
         create_professional_table(doc, headers, data, col_widths=[5, 3.5, 4])
+        add_formatted_paragraph(
+            doc,
+            "Nota de conciliación: la inversión total presentada en este análisis financiero pertenece al cálculo de costo-beneficio. "
+            "El presupuesto de Operativización se muestra por separado: $0.00 significa que todavía no se han asignado costos "
+            "a las actividades; no significa que su ejecución sea gratuita.",
+            italic=True
+        )
         
         # Gráfico de proyección
         if not df_proy.empty:
@@ -530,8 +537,8 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
     datos_control = [
         ['Actividades sin responsable', str(actividades_sin_responsable)],
         ['Actividades sin plazo definido', str(actividades_sin_plazo)],
-        ['Actividades con costo registrado', str(int(pd.to_numeric(df_oper[col_costo], errors='coerce').notna().sum())) if col_costo and not df_oper.empty else 'No disponible'],
-        ['Presupuesto operativo registrado', f"${total_costo:,.2f}"],
+        ['Actividades sin costo asignado', str(int((pd.to_numeric(df_oper[col_costo], errors='coerce').fillna(0) <= 0).sum())) if col_costo and not df_oper.empty else 'No disponible'],
+        ['Presupuesto operativo asignado', f"${total_costo:,.2f}"],
     ]
     create_professional_table(doc, headers_control, datos_control, col_widths=[7.5, 7.5])
 
@@ -562,7 +569,7 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
                 add_formatted_paragraph(
                     doc,
                     f"Despliegue registrado: {len(coincidencias)} actividad(es) | "
-                    f"Inversión asociada: ${costo_relacionado:,.2f} | "
+                    f"Presupuesto: {f'${costo_relacionado:,.2f}' if costo_relacionado > 0 else 'Pendiente de asignación'} | "
                     f"Responsables registrados: {', '.join(responsables) if responsables else 'Pendientes de asignación'}."
                 )
             else:
@@ -949,8 +956,9 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
     add_custom_heading(doc, "4.2 Operativización y Presupuesto", level=2)
     
     if not df_oper.empty:
-        oper_intro = (f"La operativización detalla {len(df_oper)} actividades derivadas de las estrategias formuladas, "
-                     f"con una inversión total estimada de ${total_costo:,.2f}.")
+        oper_intro = (f"La operativización detalla {len(df_oper)} actividades derivadas de las estrategias formuladas. "
+                     f"El presupuesto actualmente asignado es ${total_costo:,.2f}; los valores en cero corresponden "
+                     "a actividades que todavía no tienen un costo presupuestado, no a actividades gratuitas.")
         add_formatted_paragraph(doc, oper_intro, bold=True)
         
         add_custom_heading(doc, "4.2.1 Resumen de Inversión por Plan", level=3)
@@ -986,12 +994,25 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
                 f"Nota: Se muestran 30 de {len(df_oper)} actividades. El detalle completo está en los anexos.",
                 italic=True)
         
-        add_custom_heading(doc, "4.2.3 Actividades de Mayor Inversión", level=3)
+        add_custom_heading(doc, "4.2.3 Actividades pendientes de presupuestar", level=3)
         
-        actividades_criticas = df_oper.nlargest(5, 'costo')
-        for _, row in actividades_criticas.iterrows():
-            add_bullet_point(doc, 
-                f"${row['costo']:,.2f} - {row['descripcion_actividad']} ({row['responsable'] or 'Sin asignar'})")
+        costos_operativos = pd.to_numeric(df_oper['costo'], errors='coerce').fillna(0)
+        actividades_pendientes = df_oper[costos_operativos <= 0].head(5)
+        if not actividades_pendientes.empty:
+            for _, row in actividades_pendientes.iterrows():
+                add_bullet_point(
+                    doc,
+                    f"Sin costo asignado: {row['descripcion_actividad']} "
+                    f"({row['responsable'] or 'Responsable pendiente'})"
+                )
+            if int((costos_operativos <= 0).sum()) > len(actividades_pendientes):
+                add_formatted_paragraph(
+                    doc,
+                    f"Se muestran 5 de {int((costos_operativos <= 0).sum())} actividades sin costo asignado.",
+                    italic=True
+                )
+        else:
+            add_formatted_paragraph(doc, "Todas las actividades tienen un costo mayor que cero registrado.")
     else:
         add_formatted_paragraph(doc, "No se ha completado la operativización de estrategias.")
     
