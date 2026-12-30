@@ -2,6 +2,9 @@ import streamlit as st
 
 from services.ai_service import consultar_director_virtual
 from services.supabase_service import supabase
+from agent.observations import detectar_observaciones
+from agent.prioritization import priorizar_observaciones
+from agent.recommendation_engine import generar_recomendaciones
 
 
 def _aplicar_accion_aprobada(empresa_id, accion):
@@ -89,6 +92,43 @@ def render_asistente_guia(
 
     st.markdown("**Prioridad de trabajo**")
     st.info(siguiente_paso or "Revisa los resultados y define el siguiente objetivo.")
+
+    # El motor local detecta hechos verificables sin llamar a Gemini en cada rerun.
+    observaciones = detectar_observaciones(screen_context)
+    observaciones = priorizar_observaciones(observaciones, limite=5)
+    recomendaciones = generar_recomendaciones(observaciones, limite=3)
+    dismissed_key = f"director_dismissed_{empresa_id}_{screen_context.get('page_key', 'centro')}"
+    descartadas = set(st.session_state.get(dismissed_key, []))
+    recomendaciones_visibles = [
+        item for item in recomendaciones if item["id"] not in descartadas
+    ]
+
+    st.markdown("**Observaciones y recomendaciones**")
+    if recomendaciones_visibles:
+        for item in recomendaciones_visibles:
+            nivel = item.get("severidad", "media")
+            with st.container(border=True):
+                st.caption(
+                    f"{'Prioridad alta' if nivel == 'alta' else 'Prioridad media'}"
+                    f" · {item.get('modulo', modulo_actual)}"
+                    f" · Puntuación {item.get('prioridad', 0)}"
+                )
+                st.markdown(f"**{item['titulo']}**")
+                st.write(item["detalle"])
+                st.info(item["recomendacion"])
+                st.caption(item["explicacion"])
+                if st.button(
+                    "Descartar por ahora",
+                    key=f"director_dismiss_{empresa_id}_{screen_context.get('page_key', 'centro')}_{item['id']}",
+                ):
+                    descartadas.add(item["id"])
+                    st.session_state[dismissed_key] = sorted(descartadas)
+                    st.rerun()
+    else:
+        st.success(
+            "No hay observaciones prioritarias nuevas en los datos consultados. "
+            "Puedes pedir un análisis más profundo en la conversación."
+        )
 
     accion_pendiente = st.session_state.get(pending_key)
     if accion_pendiente:
