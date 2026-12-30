@@ -14,6 +14,9 @@ def render():
         key="workspace_resultados_section",
         label_visibility="collapsed",
     )
+    st.session_state["_director_page_key"] = (
+        "dashboard" if seccion == "Dashboard BI" else "exportacion"
+    )
     if seccion == "Dashboard BI":
         render_dashboard()
     else:
