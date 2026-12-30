@@ -41,16 +41,22 @@ def _render_page_with_agent(page_key, render_fn):
     page_context = set_page_agent_context(ctx, page_key)
     st.session_state["_app_ctx"] = ctx
 
-    render_asistente_guia(
-        ctx["empresa_id"],
-        ctx.get("empresa_seleccionada") or ctx.get("empresa_data", {}).get("nombre", "Empresa"),
-        ctx.get("progreso_res", (0, [], ""))[0],
-        ctx.get("progreso_res", (0, [], ""))[2],
-        puede_editar=ctx.get("puede_editar", False),
-        perfil_vista=ctx.get("perfil_vista", "Empresario"),
-        screen_context=page_context,
-    )
-    render_fn()
+    # Espacio de trabajo en dos zonas: contenido principal y Director Virtual.
+    col_contenido, col_director = st.columns([2.15, 1], gap="large")
+    with col_contenido:
+        render_fn()
+
+    with col_director:
+        render_asistente_guia(
+            ctx["empresa_id"],
+            ctx.get("empresa_seleccionada")
+            or ctx.get("empresa_data", {}).get("nombre", "Empresa"),
+            ctx.get("progreso_res", (0, [], ""))[0],
+            ctx.get("progreso_res", (0, [], ""))[2],
+            puede_editar=ctx.get("puede_editar", False),
+            perfil_vista=ctx.get("perfil_vista", "Empresario"),
+            screen_context=page_context,
+        )
 
 def aplicacion_principal():
     with st.sidebar:
