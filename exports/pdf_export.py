@@ -283,6 +283,13 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         
         tabla_fin = create_professional_table(datos_fin, col_widths=[2*inch, 1.5*inch, 2*inch])
         story.append(tabla_fin)
+        story.append(Paragraph(
+            "<b>Nota de conciliación:</b> la inversión total presentada en este análisis financiero "
+            "pertenece al cálculo de costo-beneficio. El presupuesto de Operativización se muestra por separado: "
+            "un valor de $0.00 significa que todavía no se han asignado costos a las actividades; "
+            "no significa que su ejecución sea gratuita.",
+            styles['BodyTextNoIndent']
+        ))
         
         # Gráfico de proyección
         if not df_proy.empty:
@@ -371,8 +378,8 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         ['Control de ejecución', 'Situación registrada'],
         ['Actividades sin responsable', str(actividades_sin_responsable)],
         ['Actividades sin plazo definido', str(actividades_sin_plazo)],
-        ['Actividades con costo registrado', str(int(pd.to_numeric(df_oper[col_costo], errors='coerce').notna().sum())) if col_costo and not df_oper.empty else 'No disponible'],
-        ['Presupuesto operativo registrado', f"${total_costo:,.2f}"],
+        ['Actividades sin costo asignado', str(int((pd.to_numeric(df_oper[col_costo], errors='coerce').fillna(0) <= 0).sum())) if col_costo and not df_oper.empty else 'No disponible'],
+        ['Presupuesto operativo asignado', f"${total_costo:,.2f}"],
     ]
     story.append(create_professional_table(datos_agenda, col_widths=[3.1*inch, 2.9*inch]))
     story.append(Spacer(1, 0.12*inch))
@@ -407,7 +414,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
                 responsables = sorted({str(x).strip() for x in coincidencias[col_responsable].dropna() if str(x).strip() and str(x).strip().casefold() != 'sin asignar'}) if col_responsable else []
                 story.append(Paragraph(
                     f"Despliegue registrado: {len(coincidencias)} actividad(es) · "
-                    f"Inversión asociada: ${costo_relacionado:,.2f} · "
+                    f"Presupuesto: {_html.escape(f'${costo_relacionado:,.2f}' if costo_relacionado > 0 else 'Pendiente de asignación')} · "
                     f"Responsables registrados: {_html.escape(', '.join(responsables) if responsables else 'Pendientes de asignación')}.",
                     styles['BodyTextEnhanced']
                 ))
@@ -1175,7 +1182,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
             chunk = datos_oper_full[i + 1:i + 1 + chunk_size]
             tabla_oper_full = create_table_pdf(
                 [datos_oper_full[0]] + chunk,
-                col_widths=[0.5*inch, 2*inch, 2.5*inch, 0.8*inch, 1.2*inch, 1*inch]
+                col_widths=[0.45*inch, 1.55*inch, 1.95*inch, 0.8*inch, 0.95*inch, 0.85*inch]
             )
             story.append(tabla_oper_full)
             if i + chunk_size < len(datos_oper_full) - 1:
