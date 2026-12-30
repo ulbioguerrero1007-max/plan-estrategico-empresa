@@ -715,7 +715,7 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
             factor_text = str(row.get('factor', ''))
             data.append([
                 str(row.get('categoria', '')),
-                (factor_text[:35] + '...') if len(factor_text) > 35 else factor_text,
+                factor_text,
                 str(row.get('tipo_foda', '')),
                 str(row.get('puntaje', '')),
                 f"{row.get('valor_ponderado', 0):.2f}"
@@ -917,8 +917,8 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         data = []
         for _, row in df_oper.head(30).iterrows():
             data.append([
-                (str(row['estrategia_nombre'])[:25] + '...') if len(str(row['estrategia_nombre'])) > 25 else str(row['estrategia_nombre']),
-                (str(row['descripcion_actividad'])[:35] + '...') if len(str(row['descripcion_actividad'])) > 35 else str(row['descripcion_actividad']),
+                str(row['estrategia_nombre']),
+                str(row['descripcion_actividad']),
                 row['plazo'] or 'Pendiente',
                 row['responsable'] or 'Sin asignar',
                 f"${row['costo']:,.2f}"
@@ -972,9 +972,9 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
             for _, row in df_cmi.head(15).iterrows():
                 limites = f"LI:{row.get('LI','')} LC:{row.get('LC','')} LS:{row.get('LS','')}"
                 data.append([
-                    (str(row['Estrategia'])[:35] + '...') if len(str(row['Estrategia'])) > 35 else str(row['Estrategia']),
+                    str(row['Estrategia']),
                     row['Perspectiva'],
-                    (str(row['KPIs'])[:30] + '...') if len(str(row['KPIs'])) > 30 else str(row['KPIs']),
+                    str(row['KPIs']),
                     row['Frecuencia'],
                     limites
                 ])
@@ -1057,7 +1057,7 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
             factor_text = str(row.get('factor', ''))
             data.append([
                 row['categoria'],
-                (factor_text[:40] + '...') if len(factor_text) > 40 else factor_text,
+                factor_text,
                 str(row.get('tipo_foda', '')),
                 str(row.get('puntaje', '')),
                 f"{row['importancia']}%",
@@ -1204,8 +1204,8 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         for idx, row in df_oper.iterrows():
             datos_oper_full.append([
                 str(idx + 1),
-                (str(row['estrategia_nombre'])[:30] + '...') if len(str(row['estrategia_nombre'])) > 30 else str(row['estrategia_nombre']),
-                (str(row['descripcion_actividad'])[:40] + '...') if len(str(row['descripcion_actividad'])) > 40 else str(row['descripcion_actividad']),
+                str(row['estrategia_nombre']),
+                str(row['descripcion_actividad']),
                 row['plazo'] or 'Pendiente',
                 row['responsable'] or 'Sin asignar',
                 f"${row['costo']:,.2f}"
@@ -1240,10 +1240,10 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         data = []
         for _, row in df_cmi.iterrows():
             data.append([
-                (str(row['Estrategia'])[:40] + '...') if len(str(row['Estrategia'])) > 40 else str(row['Estrategia']),
+                str(row['Estrategia']),
                 row['Perspectiva'],
-                (str(row['KPIs'])[:35] + '...') if len(str(row['KPIs'])) > 35 else str(row['KPIs']),
-                (str(row['Formulas'])[:25] + '...') if len(str(row['Formulas'])) > 25 else str(row['Formulas']),
+                str(row['KPIs']),
+                str(row['Formulas']),
                 row['Frecuencia'],
                 str(row['LI']),
                 str(row['LC']),
