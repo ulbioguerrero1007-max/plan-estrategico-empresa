@@ -90,6 +90,29 @@ class TestAutomationService(unittest.TestCase):
         self.assertIn("Estrategia → CMI", modulos)
         self.assertIn("Operativización → Finanzas", modulos)
 
+    def test_costos_cero_no_generan_alerta_ni_penalizacion(self):
+        tables = {
+            "foda_cruzado": MiniDF([{"cuadrante": "FO", "impacto": 4}]),
+            "estrategias_generadas": MiniDF(
+                [{"cuadrante": c} for c in ("FO", "FA", "DO", "DA")]
+            ),
+            "operativizacion": MiniDF(
+                [{"costo": 0} for _ in range(60)]
+            ),
+            "perdida_ganancia": MiniDF([{"utilidad_neta": 25000}]),
+            "analisis_costo_beneficio": MiniDF([{"vpn": 10000}]),
+        }
+        auto.get_datos_tabla = lambda t, eid, tipo_matriz_filter=None: tables.get(t, MiniDF())
+        score, alertas = auto.auditar_coherencia_plan(
+            1, empresa_data={"analisis_cmi": "ok"}
+        )
+
+        self.assertEqual(score, 100)
+        self.assertNotIn(
+            "Presupuesto Operativo",
+            [alerta["modulo"] for alerta in alertas],
+        )
+
     def test_plan_coherente_obtiene_100(self):
         tables = {
             "foda_cruzado": MiniDF([{"cuadrante": "FO", "impacto": 4}]),
