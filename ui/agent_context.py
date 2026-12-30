@@ -1,4 +1,63 @@
 """Contexto funcional y datos de pantalla del Director Virtual."""
+import math
+from services.supabase_service import get_datos_tabla
+
+PAGE_TABLES = {
+    "centro": ["estrategias_generadas", "foda_cruzado", "operativizacion", "perdida_ganancia", "proyeccion_financiera"],
+    "introduccion": [],
+    "diagnostico": ["matrices", "foda_cruzado", "matriz_marketing"],
+    "estrategia": ["estrategias_generadas", "foda_cruzado"],
+    "planes": ["foda_cruzado", "estrategias_generadas", "matrices"],
+    "cmi": ["estrategias_generadas"],
+    "semaforizacion": ["estrategias_generadas", "foda_cruzado", "matrices"],
+    "operativizacion": ["operativizacion", "perdida_ganancia", "proyeccion_financiera", "analisis_costo_beneficio"],
+    "dashboard": ["estrategias_generadas", "foda_cruzado", "matrices", "operativizacion", "perdida_ganancia", "proyeccion_financiera"],
+    "exportacion": ["estrategias_generadas", "foda_cruzado", "operativizacion", "perdida_ganancia", "proyeccion_financiera"],
+}
+
+
+def build_live_data_snapshot(empresa_id, page_key):
+    """Lee solo tablas del módulo activo y limita la muestra enviada al modelo."""
+    snapshot = {}
+    for table in PAGE_TABLES.get(page_key, []):
+        try:
+            df = get_datos_tabla(table, empresa_id)
+            if df is None or df.empty:
+                snapshot[table] = {"registros": 0, "columnas": [], "muestra": []}
+                continue
+            columns = [
+                col for col in df.columns
+                if str(col).lower() not in {"id", "empresa_id", "user_id", "usuario_id"}
+                and not any(word in str(col).lower() for word in ("imagen", "archivo", "documento", "base64"))
+            ][:16]
+            sample = []
+            for _, row in df[columns].head(6).iterrows():
+                item = {}
+                for col in columns:
+                    value = row[col]
+                    if hasattr(value, "item"):
+                        try:
+                            value = value.item()
+                        except Exception:
+                            value = str(value)
+                    if isinstance(value, float) and not math.isfinite(value):
+                        value = None
+                    if isinstance(value, str):
+                        value = value[:350]
+                    elif value is not None and not isinstance(value, (int, float, bool)):
+                        value = str(value)[:350]
+                    item[str(col)] = value
+                sample.append(item)
+            snapshot[table] = {
+                "registros": int(len(df)),
+                "columnas": [str(col) for col in columns],
+                "muestra": sample,
+                "muestra_limitada": len(df) > 6,
+            }
+        except Exception:
+            snapshot[table] = {"disponibilidad": "no disponible"}
+    return snapshot
+
 
 PAGE_CONTEXTS = {
     "centro": {
@@ -109,6 +168,7 @@ def set_page_agent_context(app_context, page_key):
     page = PAGE_CONTEXTS.get(page_key, PAGE_CONTEXTS["centro"])
     context = {
         "page_key": page_key,
+        "datos_pantalla": build_live_data_snapshot(empresa_id, page_key) if empresa_id else {},
         "datos_empresa": {
             key: app_context.get("empresa_data", {}).get(key)
             for key in ("nombre", "sector", "industria", "actividad_economica", "mision", "vision", "objetivos")
