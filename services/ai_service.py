@@ -525,6 +525,16 @@ def consultar_director_virtual(
         f"- Puede editar: {'Sí' if screen_context.get('puede_editar') else 'No'}"
     )
     page_key = screen_context.get("page_key", "")
+    datos_pantalla = json.dumps(
+        screen_context.get("datos_pantalla", {}),
+        ensure_ascii=False,
+        default=str,
+    )[:14000]
+    datos_empresa = json.dumps(
+        screen_context.get("datos_empresa", {}),
+        ensure_ascii=False,
+        default=str,
+    )[:3000]
     acciones_permitidas = (
         "actualizar_cultura" if page_key == "introduccion"
         else "agregar_estrategia" if page_key == "estrategia"
@@ -549,6 +559,11 @@ def consultar_director_virtual(
 
 CONTEXTO DE PANTALLA Y USUARIO:
 {contexto_pantalla}
+Perfil de empresa disponible: {datos_empresa}
+
+DATOS ACTUALES DEL MÓDULO (muestra limitada consultada para esta empresa):
+{datos_pantalla}
+Interpreta únicamente los datos disponibles. Si una tabla no está disponible o está vacía, dilo claramente.
 Acciones de escritura permitidas desde esta pantalla: {acciones_permitidas}
 
 AVANCE DEL PLAN: {porcentaje}%
