@@ -505,6 +505,84 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         italic=True
     )
 
+    add_custom_heading(doc, "Agenda de decisiones y ejecución prioritaria", level=2)
+    add_formatted_paragraph(
+        doc,
+        "Esta sección vincula las estrategias registradas con su despliegue operativo. "
+        "Los campos no registrados se identifican como pendientes y no se completan mediante supuestos."
+    )
+
+    columnas_oper = set(df_oper.columns) if not df_oper.empty else set()
+    col_costo = 'costo' if 'costo' in columnas_oper else None
+    col_responsable = 'responsable' if 'responsable' in columnas_oper else None
+    col_plazo = 'plazo' if 'plazo' in columnas_oper else None
+    col_estrategia = 'estrategia_nombre' if 'estrategia_nombre' in columnas_oper else ('estrategia' if 'estrategia' in columnas_oper else None)
+
+    actividades_sin_responsable = 0
+    actividades_sin_plazo = 0
+    if not df_oper.empty:
+        if col_responsable:
+            actividades_sin_responsable = int(df_oper[col_responsable].fillna('').astype(str).str.strip().isin(['', 'Sin asignar', 'None', 'nan']).sum())
+        if col_plazo:
+            actividades_sin_plazo = int(df_oper[col_plazo].fillna('').astype(str).str.strip().isin(['', 'Pendiente', 'None', 'nan']).sum())
+
+    headers_control = ['Control de ejecución', 'Situación registrada']
+    datos_control = [
+        ['Actividades sin responsable', str(actividades_sin_responsable)],
+        ['Actividades sin plazo definido', str(actividades_sin_plazo)],
+        ['Actividades con costo registrado', str(int(pd.to_numeric(df_oper[col_costo], errors='coerce').notna().sum())) if col_costo and not df_oper.empty else 'No disponible'],
+        ['Presupuesto operativo registrado', f"${total_costo:,.2f}"],
+    ]
+    create_professional_table(doc, headers_control, datos_control, col_widths=[7.5, 7.5])
+
+    if not df_estrategias.empty:
+        add_custom_heading(doc, "Prioridades estratégicas y trazabilidad operativa", level=3)
+        prioridades = df_estrategias.copy()
+        if 'importancia' in prioridades.columns:
+            orden_importancia = {'Alta': 0, 'Media Alta': 1, 'Media': 2, 'Baja': 3}
+            prioridades['_orden'] = prioridades['importancia'].map(orden_importancia).fillna(4)
+            prioridades = prioridades.sort_values('_orden')
+        prioridades = prioridades.head(8)
+        for numero, (_, estrategia_row) in enumerate(prioridades.iterrows(), start=1):
+            nombre_estrategia = str(estrategia_row.get('estrategia', 'Estrategia sin descripción'))
+            add_custom_heading(doc, f"{numero}. {nombre_estrategia}", level=4)
+            add_formatted_paragraph(
+                doc,
+                f"Cuadrante: {estrategia_row.get('cuadrante', 'No indicado')} | "
+                f"Prioridad: {estrategia_row.get('importancia', 'No definida')} | "
+                f"Plan: {estrategia_row.get('plan_asignado', 'Plan no asignado')}"
+            )
+            if col_estrategia and not df_oper.empty:
+                coincidencias = df_oper[df_oper[col_estrategia].fillna('').astype(str).str.strip().str.casefold() == nombre_estrategia.strip().casefold()]
+            else:
+                coincidencias = pd.DataFrame()
+            if not coincidencias.empty:
+                costo_relacionado = pd.to_numeric(coincidencias[col_costo], errors='coerce').fillna(0).sum() if col_costo else 0
+                responsables = sorted({str(x).strip() for x in coincidencias[col_responsable].dropna() if str(x).strip() and str(x).strip().casefold() != 'sin asignar'}) if col_responsable else []
+                add_formatted_paragraph(
+                    doc,
+                    f"Despliegue registrado: {len(coincidencias)} actividad(es) | "
+                    f"Inversión asociada: ${costo_relacionado:,.2f} | "
+                    f"Responsables registrados: {', '.join(responsables) if responsables else 'Pendientes de asignación'}."
+                )
+            else:
+                add_formatted_paragraph(
+                    doc,
+                    "Trazabilidad operativa: no se encontró una actividad vinculada con el nombre de esta estrategia. "
+                    "Se recomienda validar la vinculación en Operativización."
+                )
+    else:
+        add_formatted_paragraph(doc, "Aún no existen estrategias registradas para construir la trazabilidad.")
+
+    add_custom_heading(doc, "Criterios de seguimiento para la dirección", level=3)
+    for criterio in [
+        "Cerrar primero las actividades que todavía no tienen responsable o plazo definido.",
+        "Revisar que el costo de cada actividad esté sustentado y sea consistente con el presupuesto aprobado.",
+        "Verificar que cada estrategia prioritaria tenga actividades vinculadas y al menos un indicador de seguimiento.",
+        "Actualizar periódicamente los avances con evidencia antes de cambiar el estado de una estrategia."
+    ]:
+        add_bullet_point(doc, criterio)
+
     add_page_break(doc)
     
     # ============================================
