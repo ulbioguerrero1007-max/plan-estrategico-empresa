@@ -451,8 +451,8 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         datos_made_resumen = [['Variable', 'Factor', 'Rating', 'Ponderacion']]
         for _, row in df_made.head(10).iterrows():
             datos_made_resumen.append([
-                limpiar_para_paragraph(str(row.get('variable', '')),
-                limpiar_para_paragraph(str(row.get('factor', '')),
+                str(row.get('variable', ''),
+                str(row.get('factor', ''),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%"
             ])
@@ -487,8 +487,8 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         datos_madi_resumen = [['Variable', 'Factor', 'Rating', 'Ponderacion']]
         for _, row in df_madi.head(10).iterrows():
             datos_madi_resumen.append([
-                limpiar_para_paragraph(str(row.get('variable', '')),
-                limpiar_para_paragraph(str(row.get('factor', '')),
+                str(row.get('variable', ''),
+                str(row.get('factor', ''),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%"
             ])
@@ -520,9 +520,9 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         datos_pest_resumen = [['Categoria', 'Factor', 'Tipo FODA', 'Puntaje', 'Ponderado']]
         for _, row in df_pest.head(15).iterrows():
             datos_pest_resumen.append([
-                limpiar_para_paragraph(str(row.get('categoria', ''))),
-                limpiar_para_paragraph(str(row.get('factor', '')),
-                limpiar_para_paragraph(str(row.get('tipo_foda', ''))),
+                str(row.get('categoria', ''),
+                str(row.get('factor', ''),
+                str(row.get('tipo_foda', ''),
                 str(row.get('puntaje', '')),
                 f"{row.get('valor_ponderado', 0):.2f}"
             ])
@@ -566,8 +566,8 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         for _, row in df_foda.head(20).iterrows():
             datos_foda_resumen.append([
                 limpiar_para_paragraph(str(row.get('cuadrante', ''))),
-                limpiar_para_paragraph(str(row.get('factor_fila', '')),
-                limpiar_para_paragraph(str(row.get('factor_columna', '')),
+                str(row.get('factor_fila', ''),
+                str(row.get('factor_columna', ''),
                 str(row.get('impacto', ''))
             ])
         
