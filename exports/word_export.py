@@ -651,8 +651,8 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         data = []
         for _, row in df_made.head(10).iterrows():
             data.append([
-                str(row.get('variable', ''))[:20],
-                str(row.get('factor', ''))[:30],
+                str(row.get('variable', '')),
+                str(row.get('factor', '')),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%"
             ])
@@ -684,8 +684,8 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         data = []
         for _, row in df_madi.head(10).iterrows():
             data.append([
-                str(row.get('variable', ''))[:20],
-                str(row.get('factor', ''))[:30],
+                str(row.get('variable', '')),
+                str(row.get('factor', '')),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%"
             ])
@@ -762,8 +762,8 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         for _, row in df_foda.head(20).iterrows():
             data.append([
                 str(row.get('cuadrante', '')),
-                str(row.get('factor_fila', ''))[:30] + ('...' if len(str(row.get('factor_fila', ''))) > 30 else ''),
-                str(row.get('factor_columna', ''))[:30] + ('...' if len(str(row.get('factor_columna', ''))) > 30 else ''),
+                str(row.get('factor_fila', '')) + ('...' if len(str(row.get('factor_fila', ''))) > 30 else ''),
+                str(row.get('factor_columna', '')) + ('...' if len(str(row.get('factor_columna', ''))) > 30 else ''),
                 str(row.get('impacto', ''))
             ])
         create_professional_table(doc, headers, data, col_widths=[2.5, 5, 5, 1.5])
@@ -1015,12 +1015,12 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         data = []
         for _, row in df_made.iterrows():
             data.append([
-                str(row.get('variable', ''))[:15],
-                str(row.get('factor', ''))[:25],
-                str(row.get('producto', ''))[:10],
-                str(row.get('precio', ''))[:10],
-                str(row.get('plaza', ''))[:10],
-                str(row.get('promocion', ''))[:10],
+                str(row.get('variable', '')),
+                str(row.get('factor', '')),
+                str(row.get('producto', '')),
+                str(row.get('precio', '')),
+                str(row.get('plaza', '')),
+                str(row.get('promocion', '')),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%",
                 str(row.get('valor', ''))
@@ -1035,12 +1035,12 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         data = []
         for _, row in df_madi.iterrows():
             data.append([
-                str(row.get('variable', ''))[:15],
-                str(row.get('factor', ''))[:25],
-                str(row.get('producto', ''))[:10],
-                str(row.get('precio', ''))[:10],
-                str(row.get('plaza', ''))[:10],
-                str(row.get('promocion', ''))[:10],
+                str(row.get('variable', '')),
+                str(row.get('factor', '')),
+                str(row.get('producto', '')),
+                str(row.get('precio', '')),
+                str(row.get('plaza', '')),
+                str(row.get('promocion', '')),
                 str(row.get('rating', '')),
                 f"{row.get('weight_percent', '')}%",
                 str(row.get('valor', ''))
