@@ -68,8 +68,15 @@ def _dialog_director_virtual(
 
     screen_context = screen_context or {}
     modulo_actual = screen_context.get("modulo", "Centro Estratégico")
+    tablas_contexto = screen_context.get("datos_pantalla", {})
+    total_registros = sum(
+        int(info.get("registros", 0))
+        for info in tablas_contexto.values()
+        if isinstance(info, dict)
+    )
     st.caption(
-        f"Contexto activo: **{modulo_actual}** · Asesoría bajo demanda. "
+        f"Contexto activo: **{modulo_actual}** · "
+        f"{total_registros} registros consultados para esta empresa. "
         "Ningún cambio se guarda sin tu aprobación."
     )
 
