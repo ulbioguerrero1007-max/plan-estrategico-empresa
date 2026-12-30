@@ -167,53 +167,73 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         tcPr.append(tcBorders)
     
     def create_professional_table(doc, headers, data, col_widths=None):
-        """Crea tabla con estilo profesional"""
+        """Crea tablas Word de ancho fijo, ajustadas al área imprimible y con encabezado repetible."""
         table = doc.add_table(rows=1, cols=len(headers))
         table.style = 'Table Grid'
-        
-        # Configurar ancho de columnas si se especifica
+        table.alignment = WD_TABLE_ALIGNMENT.CENTER
+        table.autofit = False
+
+        usable_width_cm = max(12.0, (section.page_width - section.left_margin - section.right_margin) / 360000)
         if col_widths:
-            for i, width in enumerate(col_widths):
-                for cell in table.columns[i].cells:
-                    cell.width = Cm(width)
-        
-        # Encabezado con color corporativo
+            requested = [float(w) for w in col_widths[:len(headers)]]
+            if len(requested) < len(headers):
+                requested.extend([1.0] * (len(headers) - len(requested)))
+            total = sum(requested) or float(len(headers))
+            widths_cm = [w * usable_width_cm / total for w in requested]
+        else:
+            widths_cm = [usable_width_cm / len(headers)] * len(headers)
+
+        tbl_pr = table._tbl.tblPr
+        layout = OxmlElement('w:tblLayout')
+        layout.set(qn('w:type'), 'fixed')
+        tbl_pr.append(layout)
+
+        def apply_widths(row_cells):
+            for idx, cell in enumerate(row_cells):
+                cell.width = Cm(widths_cm[idx])
+                cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+
         hdr_cells = table.rows[0].cells
+        apply_widths(hdr_cells)
+        tr_pr = table.rows[0]._tr.get_or_add_trPr()
+        tbl_header = OxmlElement('w:tblHeader')
+        tbl_header.set(qn('w:val'), 'true')
+        tr_pr.append(tbl_header)
+
         for i, header in enumerate(headers):
-            hdr_cells[i].text = header
-            set_cell_shading(hdr_cells[i], '1e3a5f')  # Azul marino
-            set_cell_border(hdr_cells[i], 
-                          top={"sz": "12", "val": "single", "color": "1e3a5f"},
-                          bottom={"sz": "12", "val": "single", "color": "c9a227"})  # Línea dorada abajo
-            
-            # Formato texto encabezado
+            hdr_cells[i].text = str(header)
+            set_cell_shading(hdr_cells[i], '1e3a5f')
+            set_cell_border(hdr_cells[i],
+                top={"sz": "12", "val": "single", "color": "1e3a5f"},
+                bottom={"sz": "12", "val": "single", "color": "c9a227"})
             for paragraph in hdr_cells[i].paragraphs:
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                paragraph.paragraph_format.space_after = Pt(0)
                 for run in paragraph.runs:
                     run.font.name = 'Helvetica'
-                    run.font.size = Pt(10)
+                    run.font.size = Pt(8.5)
                     run.font.bold = True
                     run.font.color.rgb = COLOR_WHITE
-                paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        
-        # Datos
+
         for row_data in data:
             row_cells = table.add_row().cells
-            for i, cell_text in enumerate(row_data):
-                row_cells[i].text = str(cell_text)
-                # Alternar colores de fondo (zebra striping)
+            apply_widths(row_cells)
+            for i, cell_text in enumerate(row_data[:len(headers)]):
+                cell = row_cells[i]
+                cell.text = "" if cell_text is None else str(cell_text)
                 if len(table.rows) % 2 == 0:
-                    set_cell_shading(row_cells[i], 'f8fafc')  # Gris muy claro
-                
-                # Formato
-                for paragraph in row_cells[i].paragraphs:
+                    set_cell_shading(cell, 'f8fafc')
+                for paragraph in cell.paragraphs:
+                    paragraph.paragraph_format.space_after = Pt(1)
+                    paragraph.paragraph_format.line_spacing = 1.0
                     for run in paragraph.runs:
                         run.font.name = 'Helvetica'
-                        run.font.size = Pt(9)
+                        run.font.size = Pt(8)
                         run.font.color.rgb = COLOR_TEXT
-        
-        doc.add_paragraph()  # Espacio después de tabla
+
+        doc.add_paragraph()
         return table
-    
+
     def add_page_break(doc):
         """Agrega salto de página"""
         doc.add_page_break()
