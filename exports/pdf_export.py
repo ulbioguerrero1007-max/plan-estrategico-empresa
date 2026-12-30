@@ -1092,15 +1092,14 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         
         # Dividir en múltiples tablas si es muy largo
         chunk_size = 40
-        for i in range(0, len(datos_oper_full), chunk_size):
-            chunk = datos_oper_full[i:i+chunk_size]
-            if i == 0:
-                tabla_oper_full = create_table_pdf(chunk, col_widths=[0.5*inch, 2*inch, 2.5*inch, 0.8*inch, 1.2*inch, 1*inch])
-            else:
-                # Sin encabezado para continuación
-                tabla_oper_full = create_table_pdf(chunk, col_widths=[0.5*inch, 2*inch, 2.5*inch, 0.8*inch, 1.2*inch, 1*inch])
+        for i in range(0, len(datos_oper_full) - 1, chunk_size):
+            chunk = datos_oper_full[i + 1:i + 1 + chunk_size]
+            tabla_oper_full = create_table_pdf(
+                [datos_oper_full[0]] + chunk,
+                col_widths=[0.5*inch, 2*inch, 2.5*inch, 0.8*inch, 1.2*inch, 1*inch]
+            )
             story.append(tabla_oper_full)
-            if i + chunk_size < len(datos_oper_full):
+            if i + chunk_size < len(datos_oper_full) - 1:
                 story.append(PageBreak())
     
     
