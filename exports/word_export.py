@@ -505,7 +505,7 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         ['Dimensión', 'Resultado'],
         ['Estrategias formuladas', str(len(df_estrategias))],
         ['Actividades operativizadas', str(len(df_oper))],
-        ['Inversión operativa registrada', f"${total_costo:,.2f}"],
+        ['Presupuesto operativo asignado', f"${total_costo:,.2f}"],
         ['Postura estratégica', estrategia_principal or 'No determinada'],
     ]
     create_professional_table(doc, datos_ejecucion[0], datos_ejecucion[1:], col_widths=[6, 9.5])
