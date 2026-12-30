@@ -340,7 +340,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         ['Dimensión', 'Resultado'],
         ['Estrategias formuladas', str(len(df_estrategias))],
         ['Actividades operativizadas', str(len(df_oper))],
-        ['Inversión operativa registrada', f"${total_costo:,.2f}"],
+        ['Presupuesto operativo asignado', f"${total_costo:,.2f}"],
         ['Postura estratégica', estrategia_principal or 'No determinada'],
     ]
     story.append(create_professional_table(datos_ejecucion, col_widths=[2.2*inch, 3.8*inch]))
