@@ -14,6 +14,11 @@ def render():
         key="workspace_ejecucion_section",
         label_visibility="collapsed",
     )
+    st.session_state["_director_page_key"] = (
+        "operativizacion"
+        if seccion == "Operativización y finanzas"
+        else "semaforizacion"
+    )
     if seccion == "Operativización y finanzas":
         render_operativizacion()
     else:
