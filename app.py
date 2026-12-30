@@ -47,16 +47,17 @@ def _render_page_with_agent(page_key, render_fn):
         render_fn()
 
     with col_director:
-        render_asistente_guia(
-            ctx["empresa_id"],
-            ctx.get("empresa_seleccionada")
-            or ctx.get("empresa_data", {}).get("nombre", "Empresa"),
-            ctx.get("progreso_res", (0, [], ""))[0],
-            ctx.get("progreso_res", (0, [], ""))[2],
-            puede_editar=ctx.get("puede_editar", False),
-            perfil_vista=ctx.get("perfil_vista", "Empresario"),
-            screen_context=page_context,
-        )
+        with st.container(key="ep-director-panel"):
+            render_asistente_guia(
+                ctx["empresa_id"],
+                ctx.get("empresa_seleccionada")
+                or ctx.get("empresa_data", {}).get("nombre", "Empresa"),
+                ctx.get("progreso_res", (0, [], ""))[0],
+                ctx.get("progreso_res", (0, [], ""))[2],
+                puede_editar=ctx.get("puede_editar", False),
+                perfil_vista=ctx.get("perfil_vista", "Empresario"),
+                screen_context=page_context,
+            )
 
 def aplicacion_principal():
     with st.sidebar:
