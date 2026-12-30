@@ -34,13 +34,16 @@ inject_custom_css()
 def _render_page_with_agent(page_key, render_fn):
     """Inyecta el contexto de pantalla antes de renderizar cada módulo."""
     ctx = st.session_state.get("_app_ctx", {})
-    page_context = set_page_agent_context(ctx, page_key)
-    st.session_state["_app_ctx"] = ctx
 
     # Espacio de trabajo en dos zonas: contenido principal y Director Virtual.
     col_contenido, col_director = st.columns([2.15, 1], gap="large")
     with col_contenido:
         render_fn()
+
+    # Los controladores de submódulo seleccionan el contexto específico del agente.
+    agent_page_key = st.session_state.pop("_director_page_key", page_key)
+    page_context = set_page_agent_context(ctx, agent_page_key)
+    st.session_state["_app_ctx"] = ctx
 
     with col_director:
         with st.container(key="ep-director-panel"):
