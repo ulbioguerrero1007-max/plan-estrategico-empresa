@@ -23,3 +23,6 @@ jobs:
 
       - name: Probar auditoría de coherencia
         run: python -m unittest discover -s tests -p "test_automation.py" -v
+
+      - name: Probar motor proactivo del Director Virtual
+        run: python -m unittest discover -s tests -p "test_agent_engine.py" -v
