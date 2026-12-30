@@ -7,48 +7,65 @@ from agent.prioritization import priorizar_observaciones
 from agent.recommendation_engine import generar_recomendaciones
 
 
-def _aplicar_accion_aprobada(empresa_id, accion):
-    """Ejecuta en Supabase una acción que el usuario aprobó explícitamente."""
-    if not supabase:
-        raise RuntimeError("No existe una conexión activa con Supabase.")
+def _aplicar_accion_aprobada(empresa_id, accion, puede_editar=False):
+    """Ejecuta solo una acción permitida y aprobada por un usuario con edición."""
+    if not puede_editar:
+        raise PermissionError("Tu perfil no tiene permisos para modificar esta empresa.")
+    if not supabase or not empresa_id:
+        raise RuntimeError("No existe una conexión activa o el identificador de empresa es inválido.")
+    if not isinstance(accion, dict):
+        raise ValueError("La propuesta de acción no tiene un formato válido.")
 
     tipo = accion.get("tipo")
-    datos = accion.get("datos") or {}
+    datos = accion.get("datos")
+    if not isinstance(datos, dict):
+        raise ValueError("Los datos de la propuesta no tienen un formato válido.")
 
     if tipo == "actualizar_cultura":
+        campos_permitidos = {"mision", "vision"}
+        if not datos or set(datos) - campos_permitidos:
+            raise ValueError("La propuesta contiene campos de cultura no permitidos.")
         update_payload = {}
-        if datos.get("mision"):
-            update_payload["mision"] = str(datos["mision"]).strip()
-        if datos.get("vision"):
-            update_payload["vision"] = str(datos["vision"]).strip()
-        if not update_payload:
-            raise ValueError("No hay campos de cultura válidos para actualizar.")
+        for campo, valor in datos.items():
+            if not isinstance(valor, str) or not valor.strip() or len(valor) > 5000:
+                raise ValueError(f"El campo {campo} debe ser texto válido de hasta 5000 caracteres.")
+            update_payload[campo] = valor.strip()
         supabase.table("empresas").update(update_payload).eq("id", empresa_id).execute()
         return "Cultura organizacional actualizada en Supabase."
 
     if tipo == "agregar_estrategia":
-        cuad = str(datos.get("cuadrante", "FO")).strip().upper()
-        if cuad not in ("FO", "FA", "DO", "DA"):
-            cuad = "FO"
+        cuadrante = str(datos.get("cuadrante", "")).strip().upper()
+        importancia = str(datos.get("importancia", "Alta")).strip()
+        plan = str(datos.get("plan_asignado", "Plan Operativo")).strip()
+        estrategia = datos.get("estrategia")
+        actividades = datos.get("actividades", "")
+
+        if cuadrante not in ("FO", "FA", "DO", "DA"):
+            raise ValueError("El cuadrante debe ser FO, FA, DO o DA.")
+        if importancia not in ("Alta", "Media Alta", "Media Baja", "Baja"):
+            raise ValueError("El nivel de importancia no es válido.")
+        planes_validos = {
+            "Plan Administrativo", "Plan Operativo", "Plan Tecnológico",
+            "Plan Financiero", "Plan de Monitoreo y control",
+            "Plan de Mejora", "Plan de Contingencia",
+        }
+        if plan not in planes_validos:
+            raise ValueError("El plan asignado no está permitido.")
+        if not isinstance(estrategia, str) or not estrategia.strip() or len(estrategia) > 200:
+            raise ValueError("La estrategia debe contener entre 1 y 200 caracteres.")
+        if not isinstance(actividades, str) or len(actividades) > 3000:
+            raise ValueError("Las actividades deben ser texto de hasta 3000 caracteres.")
+
         registro = {
             "empresa_id": empresa_id,
-            "cuadrante": cuad,
-            "estrategia": str(datos.get("estrategia", "")).strip()[:200],
-            "importancia": str(datos.get("importancia", "Alta")).strip(),
-            "actividades": str(
-                datos.get(
-                    "actividades",
-                    "Implementar; Medir; Ajustar; Capacitar; Reportar",
-                )
-            ).strip(),
-            "plan_asignado": str(
-                datos.get("plan_asignado", "Plan Operativo")
-            ).strip(),
+            "cuadrante": cuadrante,
+            "estrategia": estrategia.strip(),
+            "importancia": importancia,
+            "actividades": actividades.strip(),
+            "plan_asignado": plan,
         }
-        if not registro["estrategia"]:
-            raise ValueError("La estrategia propuesta está vacía.")
         supabase.table("estrategias_generadas").insert(registro).execute()
-        return f"Estrategia [{cuad}] agregada correctamente."
+        return f"Estrategia [{cuadrante}] agregada correctamente."
 
     raise ValueError(f"Tipo de acción no soportado: {tipo}")
 
@@ -151,7 +168,7 @@ def render_asistente_guia(
                 ):
                     try:
                         mensaje = _aplicar_accion_aprobada(
-                            empresa_id, accion_pendiente
+                            empresa_id, accion_pendiente, puede_editar=puede_editar
                         )
                         st.session_state.pop(pending_key, None)
                         st.success(mensaje)
