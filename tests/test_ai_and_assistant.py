@@ -57,19 +57,38 @@ class TestAIAndAssistant(unittest.TestCase):
         ua.supabase = types.SimpleNamespace(table=lambda n: FakeTable(n))
 
         msg1 = ua._aplicar_accion_aprobada(
-            1, {"tipo": "actualizar_cultura", "datos": {"mision": "Misión clara"}}
+            1, {"tipo": "actualizar_cultura", "datos": {"mision": "Misión clara"}}, puede_editar=True
         )
         self.assertIn("actualizada", msg1)
 
         msg2 = ua._aplicar_accion_aprobada(
-            1, {"tipo": "agregar_estrategia", "datos": {"cuadrante": "DA", "estrategia": "Reducir merma"}}
+            1, {"tipo": "agregar_estrategia", "datos": {"cuadrante": "DA", "estrategia": "Reducir merma"}}, puede_editar=True
         )
         self.assertIn("DA", msg2)
         self.assertEqual(len(ops), 2)
 
+    def test_accion_rechazada_sin_permiso_de_edicion(self):
+        with self.assertRaises(PermissionError):
+            ua._aplicar_accion_aprobada(
+                1,
+                {"tipo": "actualizar_cultura", "datos": {"mision": "Cambio"}},
+                puede_editar=False,
+            )
+
+    def test_accion_rechaza_cuadrante_invalido(self):
+        ua.supabase = types.SimpleNamespace(table=lambda n: self.fail("No debe escribir"))
+        with self.assertRaisesRegex(ValueError, "cuadrante"):
+            ua._aplicar_accion_aprobada(
+                1,
+                {"tipo": "agregar_estrategia", "datos": {
+                    "cuadrante": "XX", "estrategia": "Propuesta"
+                }},
+                puede_editar=True,
+            )
+
     def test_aplicar_accion_tipo_invalido(self):
         with self.assertRaises(ValueError):
-            ua._aplicar_accion_aprobada(1, {"tipo": "borrar_todo", "datos": {}})
+            ua._aplicar_accion_aprobada(1, {"tipo": "borrar_todo", "datos": {}}, puede_editar=True)
 
 
 if __name__ == "__main__":
