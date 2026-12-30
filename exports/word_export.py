@@ -401,9 +401,9 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
     if not df_pest.empty:
         add_custom_heading(doc, "Factores Críticos del Entorno", level=2)
         
-        pest_criticos = df_pest.nlargest(3, 'valor_ponderado')
+        pest_criticos = df_pest.assign(_impacto_abs=pd.to_numeric(df_pest['valor_ponderado'], errors='coerce').abs()).nlargest(3, '_impacto_abs')
         for _, row in pest_criticos.iterrows():
-            add_bullet_point(doc, f"{row['categoria']}: {row['factor'][:100]}...")
+            add_bullet_point(doc, f"{row['categoria']}: {row['factor']}")
         
         # Gráfico PEST
         grafico_pest = generar_grafico_barras_pest_mejorado(df_pest)
@@ -427,7 +427,7 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         
         estrategias_alta = df_estrategias[df_estrategias['importancia'].isin(['Alta', 'Media Alta'])].head(5)
         for _, row in estrategias_alta.iterrows():
-            add_bullet_point(doc, f"{row['cuadrante']} - {row['plan_asignado']}: {row['estrategia'][:150]}...")
+            add_bullet_point(doc, f"{row['cuadrante']} - {row['plan_asignado']}: {row['estrategia']}")
     
     # Indicadores financieros
     if not df_cb.empty:
@@ -488,7 +488,23 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
                            "alternativas de menor inversión.")
         
         add_formatted_paragraph(doc, recomendacion, bold=True)
-    
+
+    add_custom_heading(doc, "Ficha de ejecución del plan", level=2)
+    datos_ejecucion = [
+        ['Dimensión', 'Resultado'],
+        ['Estrategias formuladas', str(len(df_estrategias))],
+        ['Actividades operativizadas', str(len(df_oper))],
+        ['Inversión operativa registrada', f"${total_costo:,.2f}"],
+        ['Postura estratégica', estrategia_principal or 'No determinada'],
+    ]
+    create_professional_table(doc, datos_ejecucion[0], datos_ejecucion[1:], col_widths=[6, 9.5])
+    add_formatted_paragraph(
+        doc,
+        "Esta ficha conecta la decisión estratégica con su despliegue operativo y los recursos registrados. "
+        "Los valores corresponden a la información disponible en el sistema al momento de generar el documento.",
+        italic=True
+    )
+
     add_page_break(doc)
     
     # ============================================
