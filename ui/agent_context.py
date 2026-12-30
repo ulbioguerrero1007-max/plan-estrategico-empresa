@@ -1,0 +1,122 @@
+"""Contexto funcional que el Director Virtual recibe según la pantalla activa."""
+
+PAGE_CONTEXTS = {
+    "centro": {
+        "modulo": "Centro Estratégico",
+        "objetivo": "interpretar el estado general del plan y priorizar el siguiente paso",
+        "enfoque": "visión integral, prioridades, avance y coherencia entre módulos",
+        "preguntas": [
+            ("¿Qué debería priorizar?", "Analiza el avance general del plan y dime cuál debería ser mi prioridad, justificándola con la información disponible."),
+            ("Revisar coherencia", "¿Qué aspectos del plan debería revisar para mejorar su coherencia? Distingue hallazgos de datos faltantes."),
+            ("Explicar mi avance", "Explícame qué significa el avance actual del plan y qué información falta para completarlo."),
+        ],
+    },
+    "introduccion": {
+        "modulo": "Introducción y Cultura",
+        "objetivo": "mejorar la definición de identidad, propósito y orientación de la empresa",
+        "enfoque": "misión, visión, valores, objetivos y claridad organizacional",
+        "preguntas": [
+            ("Revisar misión y visión", "Revisa la misión y visión registradas e identifica cómo hacerlas más claras y coherentes."),
+            ("Definir objetivos", "Ayúdame a formular objetivos empresariales claros y medibles según la información disponible."),
+            ("Detectar vacíos", "¿Qué elementos de la cultura organizacional todavía debería completar?"),
+        ],
+    },
+    "diagnostico": {
+        "modulo": "Diagnóstico Situacional",
+        "objetivo": "interpretar el entorno y la situación interna de la empresa",
+        "enfoque": "FODA, PEST, factores internos y externos, evidencia y consistencia del diagnóstico",
+        "preguntas": [
+            ("Interpretar el diagnóstico", "Ayúdame a interpretar el diagnóstico actual y sus principales implicaciones."),
+            ("Revisar factores", "¿Qué factores necesitan mayor sustento o precisión? No inventes información que no esté registrada."),
+            ("Conectar FODA y PEST", "Explícame cómo relacionar los hallazgos FODA y PEST para orientar decisiones."),
+        ],
+    },
+    "estrategia": {
+        "modulo": "Formulación de Estrategias",
+        "objetivo": "formular y evaluar estrategias coherentes con el diagnóstico",
+        "enfoque": "FODA cruzado, priorización, viabilidad y alineación estratégica",
+        "preguntas": [
+            ("Evaluar estrategias", "Evalúa la coherencia y viabilidad de las estrategias registradas."),
+            ("Proponer una estrategia", "Prepara una propuesta de estrategia alineada con el diagnóstico y explica sus supuestos."),
+            ("Priorizar", "¿Qué criterios utilizarías para priorizar las estrategias actuales?"),
+        ],
+    },
+    "planes": {
+        "modulo": "Planes Funcionales",
+        "objetivo": "convertir las estrategias en actividades, responsables, recursos y plazos",
+        "enfoque": "ejecución, responsables, cronograma, recursos y seguimiento",
+        "preguntas": [
+            ("Revisar ejecución", "Revisa si los planes funcionales permiten ejecutar las estrategias definidas."),
+            ("Definir responsables", "¿Qué criterios debo utilizar para asignar responsables y recursos?"),
+            ("Detectar brechas", "Identifica qué información falta para que los planes sean ejecutables."),
+        ],
+    },
+    "cmi": {
+        "modulo": "CMI e Indicadores",
+        "objetivo": "evaluar si los indicadores permiten medir el cumplimiento estratégico",
+        "enfoque": "KPIs, fórmulas, metas, frecuencia y perspectivas del cuadro de mando",
+        "preguntas": [
+            ("Evaluar indicadores", "Evalúa si los indicadores registrados miden realmente los objetivos y estrategias."),
+            ("Explicar un KPI", "Explícame cómo interpretar un indicador y qué información necesito para evaluarlo."),
+            ("Detectar indicadores faltantes", "¿Qué aspectos del cuadro de mando necesitan indicadores o metas mejor definidas?"),
+        ],
+    },
+    "semaforizacion": {
+        "modulo": "Semaforización",
+        "objetivo": "interpretar el estado de los indicadores y detectar desviaciones",
+        "enfoque": "umbrales, tendencias, alertas y acciones correctivas",
+        "preguntas": [
+            ("Interpretar alertas", "Ayúdame a interpretar los estados de los indicadores y sus posibles causas."),
+            ("Revisar umbrales", "¿Cómo puedo evaluar si los límites de control son adecuados?"),
+            ("Acciones correctivas", "Sugiere criterios para definir acciones correctivas según las desviaciones."),
+        ],
+    },
+    "operativizacion": {
+        "modulo": "Operativización y Finanzas",
+        "objetivo": "analizar la viabilidad operativa y financiera de las decisiones",
+        "enfoque": "presupuestos, costos, ingresos, flujo de caja y viabilidad",
+        "preguntas": [
+            ("Revisar viabilidad", "Ayúdame a revisar la viabilidad financiera y operativa con los datos registrados."),
+            ("Interpretar flujo de caja", "Explícame qué debo observar en el flujo de caja y qué datos faltan."),
+            ("Detectar inconsistencias", "Busca posibles inconsistencias entre presupuesto, actividades y objetivos, sin asumir datos no registrados."),
+        ],
+    },
+    "dashboard": {
+        "modulo": "Dashboard BI",
+        "objetivo": "interpretar los resultados y convertirlos en información para decidir",
+        "enfoque": "indicadores clave, tendencias, comparaciones y lectura ejecutiva",
+        "preguntas": [
+            ("Leer resultados", "Dame una lectura ejecutiva de los indicadores disponibles y sus limitaciones."),
+            ("Identificar señales", "¿Qué señales importantes debería observar en los resultados actuales?"),
+            ("Preparar decisiones", "¿Qué preguntas de gestión debería responder antes de tomar decisiones con estos resultados?"),
+        ],
+    },
+    "exportacion": {
+        "modulo": "Resumen y Exportación",
+        "objetivo": "comprobar la integridad del plan antes de generar sus entregables",
+        "enfoque": "completitud, consistencia, claridad y preparación del informe",
+        "preguntas": [
+            ("Revisar antes de exportar", "¿Qué debería revisar antes de generar el informe final?"),
+            ("Detectar información faltante", "Identifica secciones incompletas o datos que podrían limitar el informe."),
+            ("Mejorar el resumen", "¿Cómo puedo presentar los hallazgos del plan de manera ejecutiva y clara?"),
+        ],
+    },
+}
+
+
+def set_page_agent_context(app_context, page_key):
+    """Construye y guarda el contexto de pantalla sin copiar datos sensibles."""
+    page = PAGE_CONTEXTS.get(page_key, PAGE_CONTEXTS["centro"])
+    context = {
+        "page_key": page_key,
+        "modulo": page["modulo"],
+        "objetivo": page["objetivo"],
+        "enfoque": page["enfoque"],
+        "preguntas_rapidas": page["preguntas"],
+        "perfil_vista": app_context.get("perfil_vista", "Empresario"),
+        "permiso": app_context.get("permiso_actual", "lector"),
+        "puede_editar": bool(app_context.get("puede_editar", False)),
+        "avance_plan": app_context.get("progreso_res", (0, [], ""))[0],
+    }
+    app_context["agent_page_context"] = context
+    return context
