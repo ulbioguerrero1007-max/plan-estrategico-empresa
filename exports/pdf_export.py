@@ -6,6 +6,7 @@ import unicodedata
 import streamlit as st
 import pandas as pd
 import numpy as np
+import matplotlib.pyplot as plt
 from reportlab.lib.pagesizes import A4, letter
 from reportlab.lib.units import inch
 from reportlab.lib.colors import HexColor, Color, white, black, grey, navy, red, green
