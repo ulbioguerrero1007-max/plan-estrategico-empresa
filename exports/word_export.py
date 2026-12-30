@@ -674,20 +674,9 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
             ])
         create_professional_table(doc, headers, data, col_widths=[3, 6, 2, 2.5])
         
-        # Análisis de IA
-        analisis_made = empresa.get('analisis_made', '')
-        if analisis_made:
-            add_custom_heading(doc, "Análisis de Marketing Interno", level=3)
-            # Parsear y agregar contenido estructurado
-            for linea in str(analisis_made).split('\n'):
-                if linea.strip():
-                    if linea.strip().startswith('-') or linea.strip().startswith('•'):
-                        add_bullet_point(doc, linea.strip()[1:].strip())
-                    elif linea[0].isdigit() and '.' in linea[:3]:
-                        add_custom_heading(doc, linea.strip(), level=4)
-                    else:
-                        add_formatted_paragraph(doc, linea.strip())
-    
+        if empresa.get('analisis_made'):
+            add_formatted_paragraph(doc, "La interpretación ampliada de MADE se presenta en el Anexo E.", italic=True)
+
     # 2.2 Diagnóstico Externo
     add_custom_heading(doc, "2.2 Diagnóstico Externo", level=2)
     
@@ -707,18 +696,9 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
             ])
         create_professional_table(doc, headers, data, col_widths=[3, 6, 2, 2.5])
         
-        analisis_madi = empresa.get('analisis_madi', '')
-        if analisis_madi:
-            add_custom_heading(doc, "Análisis de Marketing Externo", level=3)
-            for linea in str(analisis_madi).split('\n'):
-                if linea.strip():
-                    if linea.strip().startswith('-') or linea.strip().startswith('•'):
-                        add_bullet_point(doc, linea.strip()[1:].strip())
-                    elif linea[0].isdigit() and '.' in linea[:3]:
-                        add_custom_heading(doc, linea.strip(), level=4)
-                    else:
-                        add_formatted_paragraph(doc, linea.strip())
-    
+        if empresa.get('analisis_madi'):
+            add_formatted_paragraph(doc, "La interpretación ampliada de MADI se presenta en el Anexo E.", italic=True)
+
     # Análisis PEST
     if not df_pest.empty:
         add_custom_heading(doc, "2.2.2 Análisis del Entorno PEST", level=3)
@@ -754,18 +734,9 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
             caption_run.font.italic = True
             caption_run.font.color.rgb = RGBColor(107, 114, 128)
         
-        analisis_pest = empresa.get('analisis_pest', '')
-        if analisis_pest:
-            add_custom_heading(doc, "Interpretación del Análisis PEST", level=3)
-            for linea in str(analisis_pest).split('\n'):
-                if linea.strip():
-                    if linea.strip().startswith('-') or linea.strip().startswith('•'):
-                        add_bullet_point(doc, linea.strip()[1:].strip())
-                    elif linea[0].isdigit() and '.' in linea[:3]:
-                        add_custom_heading(doc, linea.strip(), level=4)
-                    else:
-                        add_formatted_paragraph(doc, linea.strip())
-    
+        if empresa.get('analisis_pest'):
+            add_formatted_paragraph(doc, "La interpretación ampliada de PEST se presenta en el Anexo E.", italic=True)
+
     # Matriz FODA Cruzado
     if not df_foda.empty:
         add_custom_heading(doc, "2.3 Matriz FODA Cruzado", level=2)
@@ -814,18 +785,9 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
                 data.append([str(row['Estrategia']), str(row['Puntaje Total'])])
             create_professional_table(doc, headers, data, col_widths=[7.5, 2.5])
         
-        analisis_foda_texto = empresa.get('analisis_foda', '')
-        if analisis_foda_texto:
-            add_custom_heading(doc, "Interpretación del Análisis FODA", level=3)
-            for linea in str(analisis_foda_texto).split('\n'):
-                if linea.strip():
-                    if linea.strip().startswith('-') or linea.strip().startswith('•'):
-                        add_bullet_point(doc, linea.strip()[1:].strip())
-                    elif linea[0].isdigit() and '.' in linea[:3]:
-                        add_custom_heading(doc, linea.strip(), level=4)
-                    else:
-                        add_formatted_paragraph(doc, linea.strip())
-    
+        if empresa.get('analisis_foda'):
+            add_formatted_paragraph(doc, "La interpretación ampliada de FODA se presenta en el Anexo E.", italic=True)
+
     add_page_break(doc)
     
     # 3. ESTRATEGIAS
@@ -1258,6 +1220,36 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
             ])
         create_professional_table(doc, headers, data, col_widths=[4.5, 2.5, 4.5, 3, 2, 1.5, 1.5, 1.5])
     
+    # Anexo E: Interpretaciones ampliadas del diagnóstico
+    analisis_ampliados = [
+        ("E.1 Análisis de Marketing Interno (MADE)", empresa.get('analisis_made', '')),
+        ("E.2 Análisis de Marketing Externo (MADI)", empresa.get('analisis_madi', '')),
+        ("E.3 Interpretación del Análisis PEST", empresa.get('analisis_pest', '')),
+        ("E.4 Interpretación del Análisis FODA", empresa.get('analisis_foda', '')),
+    ]
+    if any(str(contenido or '').strip() for _, contenido in analisis_ampliados):
+        add_page_break(doc)
+        add_custom_heading(doc, "ANEXO E. INTERPRETACIONES AMPLIADAS DEL DIAGNÓSTICO", level=1)
+        add_formatted_paragraph(
+            doc,
+            "Se conserva aquí el desarrollo analítico completo de cada matriz para consulta técnica, "
+            "sin interrumpir la lectura ejecutiva del plan principal."
+        )
+        for titulo_analisis, contenido_analisis in analisis_ampliados:
+            if not str(contenido_analisis or '').strip():
+                continue
+            add_custom_heading(doc, titulo_analisis, level=2)
+            for linea in str(contenido_analisis).splitlines():
+                texto_linea = linea.strip()
+                if not texto_linea:
+                    continue
+                if texto_linea.startswith(('-', '•', '*')):
+                    add_bullet_point(doc, texto_linea[1:].strip())
+                elif re.match(r'^\d+(\.\d+)*\s+', texto_linea):
+                    add_custom_heading(doc, texto_linea, level=3)
+                else:
+                    add_formatted_paragraph(doc, texto_linea)
+
     # Guardar en buffer
     word_buffer = BytesIO()
     doc.save(word_buffer)
