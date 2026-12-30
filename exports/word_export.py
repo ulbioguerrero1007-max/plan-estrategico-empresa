@@ -762,8 +762,8 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         for _, row in df_foda.head(20).iterrows():
             data.append([
                 str(row.get('cuadrante', '')),
-                str(row.get('factor_fila', '')) + ('...' if len(str(row.get('factor_fila', ''))) > 30 else ''),
-                str(row.get('factor_columna', '')) + ('...' if len(str(row.get('factor_columna', ''))) > 30 else ''),
+                str(row.get('factor_fila', '')),
+                str(row.get('factor_columna', '')),
                 str(row.get('impacto', ''))
             ])
         create_professional_table(doc, headers, data, col_widths=[2.5, 5, 5, 1.5])
@@ -935,7 +935,7 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         actividades_criticas = df_oper.nlargest(5, 'costo')
         for _, row in actividades_criticas.iterrows():
             add_bullet_point(doc, 
-                f"${row['costo']:,.2f} - {row['descripcion_actividad'][:80]}... ({row['responsable'] or 'Sin asignar'})")
+                f"${row['costo']:,.2f} - {row['descripcion_actividad']} ({row['responsable'] or 'Sin asignar'})")
     else:
         add_formatted_paragraph(doc, "No se ha completado la operativización de estrategias.")
     
