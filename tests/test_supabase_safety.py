@@ -55,13 +55,10 @@ class TestSupabaseSafety(unittest.TestCase):
         self.assertEqual(len(store), 1)
         self.assertEqual(store[0]["factor"], "Original")
 
-    def test_eliminar_empresa_segura_usa_fallback_si_no_hay_rpc(self):
+    def test_eliminar_empresa_segura_no_hace_borrados_parciales_si_falla_rpc(self):
         deleted_tables = []
 
         class FakeDelQuery:
-            def __init__(self, t):
-                self.t = t
-
             def delete(self):
                 return self
 
@@ -69,7 +66,7 @@ class TestSupabaseSafety(unittest.TestCase):
                 return self
 
             def execute(self):
-                deleted_tables.append(self.t)
+                deleted_tables.append("delete")
                 return types.SimpleNamespace(data=[])
 
         class FakeClient:
@@ -77,12 +74,29 @@ class TestSupabaseSafety(unittest.TestCase):
                 raise RuntimeError("RPC not found")
 
             def table(self, name):
-                return FakeDelQuery(name)
+                return FakeDelQuery()
+
+        ss.supabase = FakeClient()
+        with self.assertRaisesRegex(RuntimeError, "No se pudo ejecutar"):
+            ss.eliminar_empresa_segura(42)
+        self.assertEqual(deleted_tables, [])
+
+    def test_eliminar_empresa_segura_usa_rpc_transaccional(self):
+        llamadas = []
+
+        class FakeClient:
+            def rpc(self, nombre, parametros):
+                llamadas.append((nombre, parametros))
+                return types.SimpleNamespace(
+                    execute=lambda: types.SimpleNamespace(data=None)
+                )
 
         ss.supabase = FakeClient()
         self.assertTrue(ss.eliminar_empresa_segura(42))
-        self.assertIn("empresas", deleted_tables)
-        self.assertIn("operativizacion", deleted_tables)
+        self.assertEqual(
+            llamadas,
+            [("eliminar_empresa_completa", {"p_empresa_id": 42})],
+        )
 
 
 if __name__ == "__main__":
