@@ -1,4 +1,3 @@
-import pandas as pd
 import streamlit as st
 
 from services.supabase_service import get_datos_tabla, reemplazar_filas_seguro, supabase
@@ -24,8 +23,10 @@ def calcular_progreso_plan(empresa_id, empresa_data):
     df_est = get_datos_tabla("estrategias_generadas", empresa_id)
     estrategias_ok = not df_est.empty
 
-    planes_ok = bool((empresa_data or {}).get("analisis_operativo") or st.session_state.get("planes_maestros_generados"))
-    cmi_ok = bool((empresa_data or {}).get("analisis_cmi") or not st.session_state.get("cmi_df_temp", pd.DataFrame()).empty)
+    # El progreso oficial refleja únicamente información persistida en Supabase.
+    # Los resultados temporales de la sesión no cuentan como hitos completados.
+    planes_ok = bool((empresa_data or {}).get("analisis_operativo"))
+    cmi_ok = bool((empresa_data or {}).get("analisis_cmi"))
     semaforo_ok = bool((empresa_data or {}).get("analisis_semaforizacion"))
 
     df_oper = get_datos_tabla("operativizacion", empresa_id)
