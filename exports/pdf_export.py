@@ -10,6 +10,7 @@ from reportlab.lib.pagesizes import A4, letter
 from reportlab.lib.units import inch
 from reportlab.lib.colors import HexColor, Color, white, black, grey, navy, red, green
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.enums import TA_CENTER
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image, Table, TableStyle, PageBreak
 from services.ai_service import generar_cuadro_de_mando_ia
 from services.supabase_service import get_datos_empresa, get_datos_tabla
