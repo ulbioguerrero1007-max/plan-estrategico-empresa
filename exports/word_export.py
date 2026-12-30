@@ -218,6 +218,10 @@ def generar_word_completo_mejorado(empresa_id, version, elaborado, revisado, apr
         for row_data in data:
             row_cells = table.add_row().cells
             apply_widths(row_cells)
+            # Mantener cada fila completa en una página; el encabezado ya se repite.
+            row_properties = table.rows[-1]._tr.get_or_add_trPr()
+            cant_split = OxmlElement('w:cantSplit')
+            row_properties.append(cant_split)
             for i, cell_text in enumerate(row_data[:len(headers)]):
                 cell = row_cells[i]
                 cell.text = "" if cell_text is None else str(cell_text)
