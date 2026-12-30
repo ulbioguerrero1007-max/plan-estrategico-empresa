@@ -387,7 +387,7 @@ def create_professional_table(data, col_widths=None, has_header=True):
                 wrapped_row.append(value)
             else:
                 text_value = "" if value is None else str(value)
-                safe_text = escape(text_value).replace("\\n", "<br/>")
+                safe_text = escape(text_value).replace("\n", "<br/>")
                 wrapped_row.append(Paragraph(safe_text or " ", header_style if has_header and row_index == 0 else body_style))
         wrapped_data.append(wrapped_row)
 
