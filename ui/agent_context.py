@@ -166,9 +166,11 @@ PAGE_CONTEXTS = {
 def set_page_agent_context(app_context, page_key):
     """Construye y guarda el contexto de pantalla sin copiar datos sensibles."""
     page = PAGE_CONTEXTS.get(page_key, PAGE_CONTEXTS["centro"])
+    empresa_id = app_context.get("empresa_id")
+    datos_pantalla = build_live_data_snapshot(empresa_id, page_key) if empresa_id else {}
     context = {
         "page_key": page_key,
-        "datos_pantalla": build_live_data_snapshot(empresa_id, page_key) if empresa_id else {},
+        "datos_pantalla": datos_pantalla,
         "datos_empresa": {
             key: app_context.get("empresa_data", {}).get(key)
             for key in ("nombre", "sector", "industria", "actividad_economica", "mision", "vision", "objetivos")
