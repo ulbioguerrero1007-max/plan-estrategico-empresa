@@ -94,7 +94,7 @@ def generar_pdf_completo_mejorado(empresa_id, version, elaborado, revisado, apro
         doc.leftMargin,  # x
         doc.bottomMargin,  # y
         doc.width,  # width
-        letter[1] - doc.topMargin - doc.bottomMargin,  # height (página - márgenes)
+        A4[1] - doc.topMargin - doc.bottomMargin,  # height (página - márgenes)
         id='content_frame',
         showBoundary=0  # 0 = no mostrar borde, 1 = debug
     )
