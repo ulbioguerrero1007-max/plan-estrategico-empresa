@@ -59,6 +59,13 @@ def build_live_data_snapshot(empresa_id, page_key):
     return snapshot
 
 
+PAGE_COMPANY_FIELDS = {
+    "planes": ("analisis_operativo",),
+    "cmi": ("analisis_cmi",),
+    "semaforizacion": ("analisis_cmi", "analisis_semaforizacion"),
+}
+
+
 PAGE_CONTEXTS = {
     "centro": {
         "modulo": "Centro Estratégico",
@@ -168,14 +175,32 @@ def set_page_agent_context(app_context, page_key):
     page = PAGE_CONTEXTS.get(page_key, PAGE_CONTEXTS["centro"])
     empresa_id = app_context.get("empresa_id")
     datos_pantalla = build_live_data_snapshot(empresa_id, page_key) if empresa_id else {}
+    empresa_data = app_context.get("empresa_data", {}) or {}
+    campos_empresa = (
+        "nombre",
+        "sector",
+        "industria",
+        "actividad_economica",
+        "mision",
+        "vision",
+        "objetivos",
+    ) + PAGE_COMPANY_FIELDS.get(page_key, ())
+    datos_empresa = {}
+    for key in campos_empresa:
+        value = empresa_data.get(key)
+        if value in (None, ""):
+            continue
+        if isinstance(value, str):
+            datos_empresa[key] = value[:2500]
+        elif isinstance(value, (int, float, bool)):
+            datos_empresa[key] = value
+        else:
+            datos_empresa[key] = str(value)[:2500]
+
     context = {
         "page_key": page_key,
         "datos_pantalla": datos_pantalla,
-        "datos_empresa": {
-            key: app_context.get("empresa_data", {}).get(key)
-            for key in ("nombre", "sector", "industria", "actividad_economica", "mision", "vision", "objetivos")
-            if app_context.get("empresa_data", {}).get(key) not in (None, "")
-        },
+        "datos_empresa": datos_empresa,
         "modulo": page["modulo"],
         "objetivo": page["objetivo"],
         "enfoque": page["enfoque"],
