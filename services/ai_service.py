@@ -508,27 +508,48 @@ def consultar_director_virtual(
     siguiente_paso,
     historial,
     perfil_vista="Empresario",
+    screen_context=None,
 ):
     """
-    Director Virtual con salida JSON estructurada que puede proponer acciones
-    aprobables por el usuario (ej. actualizar misión/visión o agregar estrategia).
+    Director Virtual con contexto de pantalla y salida estructurada.
+    Las acciones propuestas siguen limitadas a operaciones explícitamente soportadas.
     """
+    screen_context = screen_context or {}
     contexto_empresa = construir_contexto_empresa(empresa_id)
+    contexto_pantalla = (
+        f"- Módulo activo: {screen_context.get('modulo', 'No especificado')}\\n"
+        f"- Objetivo del módulo: {screen_context.get('objetivo', 'No especificado')}\\n"
+        f"- Enfoque de análisis: {screen_context.get('enfoque', 'General')}\\n"
+        f"- Perspectiva solicitada: {perfil_vista}\\n"
+        f"- Permiso del usuario: {screen_context.get('permiso', 'lector')}\\n"
+        f"- Puede editar: {'Sí' if screen_context.get('puede_editar') else 'No'}"
+    )
+    page_key = screen_context.get("page_key", "")
+    acciones_permitidas = (
+        "actualizar_cultura" if page_key == "introduccion"
+        else "agregar_estrategia" if page_key == "estrategia"
+        else "ninguna acción de escritura desde este módulo"
+    )
     historial_texto = "\n".join(
         f"{'Usuario' if m['role'] == 'user' else 'Director'}: {m['content']}"
         for m in historial[-6:]
     )
 
     system_inst = (
-        f"Eres el 'Director Virtual' de Estratega Pro 2.0, hablando con un usuario en perfil {perfil_vista}. "
-        "Eres cercano, estratégico y realista. "
-        "Si el usuario pide redactar o mejorar Misión/Visión o agregar una estrategia concreta, "
-        "puedes incluir una 'accion_propuesta' lista para aprobación humana; si solo hace una pregunta, "
-        "deja 'accion_propuesta' en null."
+        f"Eres el 'Director Virtual' de Estratega Pro 2.0. Perspectiva: {perfil_vista}. "
+        f"Módulo activo: {screen_context.get('modulo', 'No especificado')}. "
+        "Adapta el análisis al módulo actual, utiliza lenguaje claro y recomendaciones concretas. "
+        "Distingue hechos registrados, inferencias y datos faltantes. No inventes cifras ni afirmes "
+        "haber inspeccionado datos que no se te proporcionaron. Respeta estrictamente los permisos. "
+        "No propongas acciones de escritura fuera de las operaciones autorizadas para el módulo."
     )
 
     prompt = f"""CONTEXTO DE LA EMPRESA:
 {contexto_empresa}
+
+CONTEXTO DE PANTALLA Y USUARIO:
+{contexto_pantalla}
+Acciones de escritura permitidas desde esta pantalla: {acciones_permitidas}
 
 AVANCE DEL PLAN: {porcentaje}%
 {siguiente_paso}
@@ -543,7 +564,7 @@ Responde ÚNICAMENTE con un objeto JSON válido con estas claves exactas:
 {{
   "respuesta": "Tu respuesta amigable, clara y aterrizada al negocio (máx 170 palabras)",
   "accion_propuesta": null O {{
-    "tipo": "actualizar_cultura" | "agregar_estrategia",
+    "tipo": "{acciones_permitidas}",
     "titulo": "Título corto de la acción (máx 60 caracteres)",
     "resumen": "Qué se modificará exactamente en la base de datos",
     "datos": {{
