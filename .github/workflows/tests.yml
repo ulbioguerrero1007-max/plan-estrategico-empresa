@@ -32,3 +32,6 @@ jobs:
 
       - name: Probar IA y asistente
         run: python -m unittest discover -s tests -p "test_ai_and_assistant.py" -v
+
+      - name: Probar cálculos financieros
+        run: python -m unittest discover -s tests -p "test_finance_calculations.py" -v
