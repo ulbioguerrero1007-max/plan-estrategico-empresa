@@ -17,6 +17,7 @@ HTML = """
     <details class="ep-director-memory" id="ep-director-memory">
       <summary id="ep-director-memory-summary">Continuidad de trabajo · sesión</summary>
       <div class="ep-director-memory-list" id="ep-director-memory-list"></div>
+      <div class="ep-director-memory-links" id="ep-director-memory-links"></div>
       <p>Registra con: <code>guardar objetivo: …</code>, <code>guardar decisión: …</code> o <code>guardar pendiente: …</code>. Para cerrar uno: <code>cerrar memoria: ID</code>; para borrar todo: <code>limpiar memoria</code>.</p>
     </details>
     <div class="ep-director-messages" id="ep-director-messages" role="log" aria-live="polite"></div>
@@ -70,6 +71,11 @@ CSS = """
 .ep-director-memory { padding:8px 14px;border-bottom:1px solid #e6eee9;background:#fbfdfc;font-size:10px;color:#58736f; }
 .ep-director-memory summary { cursor:pointer;font-weight:700;color:#176b68; }
 .ep-director-memory-list { display:grid;gap:5px;padding-top:8px; }
+.ep-director-memory-links { display:grid;gap:5px;padding-top:8px; }
+.ep-memory-link { padding:7px 9px;border-left:3px solid #80b9a5;border-radius:7px;background:#f1f7f3;color:#45605d;line-height:1.4; }
+.ep-memory-link.is-unmatched { border-left-color:#c6b78b;background:#fbf8ef; }
+.ep-memory-link strong { display:block;margin-bottom:3px;color:#176b68;font-size:9px; }
+.ep-memory-link small { display:block;margin-top:3px;color:#829492;font-size:9px; }
 .ep-memory-item { padding:7px 9px;border:1px solid #e2ece6;border-radius:9px;background:#fff; }
 .ep-memory-item strong { display:block;margin-bottom:3px;color:#176b68;font-size:9px; }
 .ep-memory-item span { display:block;color:#45605d;line-height:1.4;overflow-wrap:anywhere; }
@@ -104,6 +110,7 @@ export default function(component) {
   const toast=root.querySelector("#ep-director-toast"),messages=root.querySelector("#ep-director-messages");
   const suggestions=root.querySelector("#ep-director-suggestions"),pending=root.querySelector("#ep-director-pending");
   const memoryList=root.querySelector("#ep-director-memory-list");
+  const memoryLinks=root.querySelector("#ep-director-memory-links");
   const memorySummary=root.querySelector("#ep-director-memory-summary");
   const input=root.querySelector("#ep-director-input"),context=root.querySelector("#ep-director-context");
   const subtitle=root.querySelector("#ep-director-subtitle"),listeners=[];
@@ -125,6 +132,20 @@ export default function(component) {
   if(!workMemory.length){
     const empty=document.createElement("div");empty.textContent="Aún no hay objetivos, decisiones ni pendientes guardados en esta sesión.";memoryList.appendChild(empty);
   }
+  memoryLinks.replaceChildren();
+  (data?.memory_links||[]).forEach(item=>{
+    const card=document.createElement("div"),heading=document.createElement("strong"),body=document.createElement("div"),meta=document.createElement("small");
+    const matches=item.coincidencias||[];
+    card.className="ep-memory-link"+(matches.length?"":" is-unmatched");
+    heading.textContent=(item.tipo||"nota").toUpperCase()+" · "+(item.id||"");
+    body.textContent=matches.length
+      ? "Coincide con: "+matches.map(match=>match.titulo+" ("+(match.modulo||"Plan")+")").join("; ")
+      : "Sin coincidencia textual con las prioridades visibles de este diagnóstico.";
+    meta.textContent=matches.length
+      ? "Términos compartidos: "+[...new Set(matches.flatMap(match=>match.terminos||[]))].join(", ")+". Coincidencia orientativa, no causalidad."
+      : "La nota se conserva; puede corresponder a otro módulo o no compartir palabras con los hallazgos.";
+    card.append(heading,body,meta);memoryLinks.appendChild(card);
+  });
   (data?.messages||[]).slice(-18).forEach(item=>{const n=document.createElement("div");n.className="ep-message "+(item.role==="user"?"user":"assistant");n.textContent=String(item.content||"");messages.appendChild(n);});
   context.textContent=(data?.module||"Centro Estratégico")+" · "+(data?.company||"Empresa")+" · "+(data?.route_label?"Ruta: "+data.route_label+" · ":"")+"Avance "+(data?.progress??0)+"% · "+(data?.diagnosis_status||"Estado no disponible");
   messages.scrollTop=messages.scrollHeight;
