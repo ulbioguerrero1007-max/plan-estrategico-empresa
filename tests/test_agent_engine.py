@@ -105,6 +105,38 @@ class TestDirectorEngine(unittest.TestCase):
         self.assertIn("pérdidas y ganancias", recommendations[1]["recomendacion"].lower())
         self.assertIn("costo-beneficio", recommendations[2]["recomendacion"].lower())
 
+    def test_prioriza_incluye_etapa_confianza_y_criterio(self):
+        findings = priorizar_observaciones([{
+            "id": "activities_without_deadline",
+            "impacto": 3,
+            "urgencia": 3,
+            "severidad": "media",
+            "evidencia": "2 de 6 actividades revisadas en la muestra.",
+        }], page_key="operativizacion")
+        item = findings[0]
+        self.assertEqual(item["etapa_estrategica"], "Ejecución")
+        self.assertEqual(item["confianza_evidencia"], "media")
+        self.assertIn("Impacto 3/5", item["criterio_prioridad"])
+        self.assertEqual(item["pantalla_origen"], "operativizacion")
+
+    def test_elimina_hallazgos_duplicados_y_conserva_evidencias(self):
+        findings = priorizar_observaciones([
+            {"id": "activities_without_owner", "impacto": 2, "urgencia": 2,
+             "severidad": "baja", "evidencia": "2 actividades sin responsable."},
+            {"id": "activities_without_owner", "impacto": 4, "urgencia": 3,
+             "severidad": "media", "evidencia": "Muestra de 6 actividades."},
+        ])
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["impacto"], 4)
+        self.assertIn("2 actividades sin responsable.", findings[0]["evidencia"])
+        self.assertIn("Muestra de 6 actividades.", findings[0]["evidencia"])
+
+    def test_confianza_baja_si_no_hay_datos_disponibles(self):
+        findings = priorizar_observaciones([{
+            "id": "unknown_finding", "evidencia": "Tabla no disponible",
+        }])
+        self.assertEqual(findings[0]["confianza_evidencia"], "baja")
+
     def test_prioriza_por_impacto_y_urgencia(self):
         findings = priorizar_observaciones([
             {"id": "baja", "impacto": 1, "urgencia": 1, "severidad": "baja"},
