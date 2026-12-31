@@ -1,11 +1,12 @@
 """Lógica y orquestación del Director Virtual; la presentación vive en director_widget.py."""
 import hashlib
 import json
+import uuid
 
 import streamlit as st
 
 from services.ai_service import consultar_director_virtual
-from services.supabase_service import supabase
+from services.supabase_service import (supabase, registrar_historial_director, obtener_historial_director, actualizar_estado_historial_director)
 from agent.observations import detectar_observaciones
 from agent.prioritization import priorizar_observaciones
 from agent.recommendation_engine import generar_recomendaciones
@@ -131,7 +132,13 @@ def render_asistente_guia(
     """Monta el Director flotante y procesa eventos en el backend Python."""
     screen_context = screen_context or {}
     page_key = screen_context.get("page_key", "centro")
-    user_id = str(user_id or "usuario-sesion")
+    session_user = st.session_state.get("user")
+    authenticated_user_id = str(getattr(session_user, "id", "") or user_id or "")
+    try:
+        uuid.UUID(authenticated_user_id)
+    except (TypeError, ValueError, AttributeError):
+        authenticated_user_id = None
+    user_id = str(user_id or authenticated_user_id or "usuario-sesion")
     chat_key = _scope_key(user_id, empresa_id, page_key, "chat")
     pending_key = _scope_key(user_id, empresa_id, page_key, "pending")
     dismissed_key = _scope_key(user_id, empresa_id, page_key, "dismissed")
@@ -140,6 +147,15 @@ def render_asistente_guia(
 
     module = screen_context.get("modulo", "Centro Estratégico")
     diagnosis = construir_diagnostico_ejecutivo(screen_context, porcentaje)
+    history_error = None
+    history = []
+    if authenticated_user_id and empresa_id:
+        try:
+            findings = priorizar_observaciones(detectar_observaciones(screen_context), limite=20, page_key=page_key)
+            registrar_historial_director(empresa_id, authenticated_user_id, generar_recomendaciones(findings, limite=20))
+            history = obtener_historial_director(empresa_id, authenticated_user_id, limite=30)
+        except Exception as exc:
+            history_error = str(exc)
     welcome = (
         f"Estoy revisando {empresa_nombre} desde el perfil {perfil_vista}.\n"
         + diagnosis["texto"]
@@ -163,6 +179,7 @@ def render_asistente_guia(
     )
     quick_questions = [
         ("Diagnóstico ejecutivo", "Prepara un diagnóstico ejecutivo actualizado del plan. Expón el estado general, las tres prioridades principales, sus evidencias y las limitaciones de los datos. No inventes indicadores ni porcentajes."),
+        ("Seguimiento", "seguimiento"),
     ] + (screen_context.get("preguntas_rapidas") or [
         ("¿Qué hago ahora?", "¿Qué debería priorizar en esta pantalla y por qué?"),
         ("Detectar mejoras", "Analiza los datos de este módulo y señala oportunidades de mejora."),
@@ -250,6 +267,43 @@ def render_asistente_guia(
         query = query.strip()[:3000]
         st.session_state[chat_key].append({"role": "user", "content": query})
         try:
+            normalized_query = query.strip()
+            if normalized_query.lower() in {"seguimiento", "ver historial", "historial", "consultar seguimiento"}:
+                if not authenticated_user_id:
+                    answer = "Para consultar un historial persistente debes iniciar sesión con una cuenta válida."
+                elif history_error:
+                    answer = "No pude consultar el historial. Verifica que se haya aplicado la migración SQL 05_director_historial.sql y que los permisos estén configurados."
+                elif not history:
+                    answer = "Todavía no hay recomendaciones registradas en el historial de esta empresa y usuario."
+                else:
+                    groups = {"pendiente": [], "en_revision": [], "atendida": [], "descartada": []}
+                    for entry in history:
+                        groups.setdefault(entry.get("estado", "pendiente"), []).append(entry)
+                    lines = ["SEGUIMIENTO DEL DIRECTOR VIRTUAL"]
+                    for state, label in (("pendiente", "Pendientes"), ("en_revision", "En revisión"), ("atendida", "Atendidas"), ("descartada", "Descartadas")):
+                        lines.append(f"\\n{label}: {len(groups.get(state, []))}")
+                        for entry in groups.get(state, [])[:8]:
+                            lines.append(f"- Código {entry.get('id')}: {entry.get('titulo')} · {entry.get('modulo') or 'Plan'}")
+                    lines.append("\\nPara cambiar un estado, escribe: estado [código] atendida, estado [código] en_revision o estado [código] descartada.")
+                    answer = "\\n".join(lines)
+                st.session_state[chat_key].append({"role": "assistant", "content": answer})
+                st.session_state[chat_key] = st.session_state[chat_key][-30:]
+                st.session_state[open_key] = True
+                st.rerun()
+            if normalized_query.lower().startswith("estado "):
+                parts = normalized_query.split()
+                if len(parts) == 3 and authenticated_user_id:
+                    try:
+                        updated = actualizar_estado_historial_director(empresa_id, authenticated_user_id, parts[1], parts[2].lower())
+                        answer = f"Seguimiento actualizado: {updated['estado']}."
+                    except Exception as exc:
+                        answer = f"No pude actualizar el seguimiento: {exc}"
+                else:
+                    answer = "Formato no válido. Usa: estado [código] atendida, estado [código] en_revision o estado [código] descartada."
+                st.session_state[chat_key].append({"role": "assistant", "content": answer})
+                st.session_state[chat_key] = st.session_state[chat_key][-30:]
+                st.session_state[open_key] = True
+                st.rerun()
             response = consultar_director_virtual(
                 query,
                 empresa_id,
