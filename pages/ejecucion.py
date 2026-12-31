@@ -1,18 +1,16 @@
 """Espacio de trabajo de ejecución y seguimiento."""
 
-import streamlit as st
+from ui.theme import render_workspace_navigation
 
 from views.operativizacion import render_operativizacion
 from views.semaforizacion import render_semaforizacion
 
 
 def render():
-    seccion = st.radio(
-        "Área de ejecución",
+    seccion = render_workspace_navigation(
+        "Ejecución · Seguimiento y control",
         ["Operativización y finanzas", "Semaforización"],
-        horizontal=True,
         key="workspace_ejecucion_section",
-        label_visibility="collapsed",
     )
     st.session_state["_director_page_key"] = (
         "operativizacion"
