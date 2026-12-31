@@ -222,6 +222,12 @@ def set_page_agent_context(app_context, page_key):
     route = st.session_state.get(route_key, [])
     if not isinstance(route, list):
         route = []
+    route = [
+        item for item in route
+        if isinstance(item, dict)
+        and isinstance(item.get("page_key"), str)
+        and isinstance(item.get("modulo"), str)
+    ]
     if not route or route[-1].get("page_key") != page_key:
         route.append({"page_key": page_key, "modulo": page["modulo"]})
     route = route[-6:]
