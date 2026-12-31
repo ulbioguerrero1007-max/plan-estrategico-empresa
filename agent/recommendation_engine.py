@@ -12,6 +12,12 @@ def generar_recomendaciones(observaciones, limite=3):
             accion = "Define indicadores, fórmulas, metas y frecuencia de medición en el CMI."
         elif item.get("id") == "company_identity_incomplete":
             accion = "Completa los campos de identidad pendientes en el espacio Empresa."
+        elif item.get("id") == "activities_without_deadline":
+            accion = "Define un plazo realista para cada actividad pendiente y revisa que sea coherente con la secuencia del plan."
+        elif item.get("id") == "budget_without_pyg":
+            accion = "Registra el Estado de Pérdidas y Ganancias del último año para contrastar el presupuesto con resultados reales."
+        elif item.get("id") == "budget_without_cost_benefit":
+            accion = "Completa la proyección y el análisis costo-beneficio antes de evaluar la conveniencia económica del presupuesto."
         else:
             accion = "Revisa la evidencia y define el siguiente paso con el equipo."
         recomendaciones.append({
