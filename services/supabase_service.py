@@ -57,17 +57,25 @@ def get_datos_empresa(empresa_id):
             st.error(f"Error al cargar datos de la empresa: {e}")
     return {}
 
-def get_datos_tabla(tabla, empresa_id, tipo_matriz_filter=None):
-    if supabase and empresa_id:
-        try:
-            query = supabase.table(tabla).select('*').eq('empresa_id', empresa_id)
-            if tipo_matriz_filter:
-                query = query.eq('tipo_matriz', tipo_matriz_filter)
-            response = query.execute()
-            return pd.DataFrame(response.data) if response.data else pd.DataFrame()
-        except Exception as e:
-            st.error(f"Error al cargar datos de la tabla {tabla}: {e}")
-    return pd.DataFrame()
+def get_datos_tabla(tabla, empresa_id, tipo_matriz_filter=None, strict=False):
+    if not (supabase and empresa_id):
+        if strict:
+            raise RuntimeError("Conexión o empresa_id inválido.")
+        return pd.DataFrame()
+    try:
+        query = supabase.table(tabla).select('*').eq('empresa_id', empresa_id)
+        if tipo_matriz_filter:
+            query = query.eq('tipo_matriz', tipo_matriz_filter)
+        response = query.execute()
+        return pd.DataFrame(response.data) if response.data else pd.DataFrame()
+    except Exception as e:
+        if strict:
+            raise RuntimeError(
+                f"No se pudieron leer los datos de {tabla}; se canceló la operación "
+                "para proteger los registros existentes."
+            ) from e
+        st.error(f"Error al cargar datos de la tabla {tabla}: {e}")
+        return pd.DataFrame()
 
 def guardar_analisis_db(empresa_id, tipo_analisis, contenido):
     if supabase and empresa_id:
@@ -77,6 +85,127 @@ def guardar_analisis_db(empresa_id, tipo_analisis, contenido):
             st.rerun()
         except Exception as e:
             st.error(f"Error al guardar análisis: {e}")
+
+
+def _valores_coinciden(esperado, guardado, tolerancia=0.000001):
+    """Compara valores persistidos, tolerando diferencias numéricas de representación."""
+    if isinstance(esperado, (int, float)) and not isinstance(esperado, bool):
+        try:
+            return abs(float(esperado) - float(guardado)) <= tolerancia
+        except (TypeError, ValueError):
+            return False
+    return esperado == guardado
+
+
+def guardar_estado_resultados(empresa_id, datos):
+    """Guarda el estado de resultados y verifica exactamente los valores persistidos."""
+    if not supabase or not empresa_id:
+        raise RuntimeError("Conexión o empresa_id inválido.")
+    payload = dict(datos)
+    payload["empresa_id"] = str(empresa_id)
+    supabase.table("perdida_ganancia").upsert(
+        payload, on_conflict="empresa_id"
+    ).execute()
+    filas = (
+        supabase.table("perdida_ganancia").select("*")
+        .eq("empresa_id", str(empresa_id)).limit(2).execute().data or []
+    )
+    if len(filas) != 1:
+        raise RuntimeError("No se confirmó un único estado de resultados guardado.")
+    guardado = filas[0]
+    diferencias = [
+        campo for campo, valor in payload.items()
+        if campo != "empresa_id"
+        and not _valores_coinciden(valor, guardado.get(campo))
+    ]
+    if diferencias:
+        raise RuntimeError(
+            "La verificación del estado de resultados detectó diferencias en: "
+            + ", ".join(diferencias)
+        )
+    return guardado
+
+
+def guardar_paquete_financiero(empresa_id, proyecciones, analisis):
+    """Guarda proyecciones y análisis C-B atómicamente y verifica su persistencia."""
+    if not supabase or not empresa_id:
+        raise RuntimeError("Conexión o empresa_id inválido.")
+    if not proyecciones:
+        raise ValueError("La proyección debe contener al menos un año.")
+
+    proyecciones_payload = [
+        {
+            "anio": int(row["anio"]),
+            "ingresos_proyectados": float(row["ingresos_proyectados"]),
+            "costos_proyectados": float(row["costos_proyectados"]),
+            "utilidad_neta_proyectada": float(row["utilidad_neta_proyectada"]),
+        }
+        for row in proyecciones
+    ]
+    analisis_payload = {k: v for k, v in analisis.items() if k != "empresa_id"}
+
+    respuesta = supabase.rpc(
+        "guardar_paquete_financiero",
+        {
+            "p_empresa_id": str(empresa_id),
+            "p_proyecciones": proyecciones_payload,
+            "p_analisis": analisis_payload,
+        },
+    ).execute()
+    resultado = respuesta.data or {}
+    if not resultado.get("analisis_guardado"):
+        raise RuntimeError("Supabase no confirmó el guardado del análisis financiero.")
+
+    filas_proyeccion = (
+        supabase.table("proyeccion_financiera")
+        .select("anio, ingresos_proyectados, costos_proyectados, utilidad_neta_proyectada")
+        .eq("empresa_id", str(empresa_id)).execute().data or []
+    )
+    por_anio = {int(row["anio"]): row for row in filas_proyeccion}
+    for esperado in proyecciones_payload:
+        real = por_anio.get(esperado["anio"])
+        if real is None or any(
+            not _valores_coinciden(valor, real.get(campo))
+            for campo, valor in esperado.items() if campo != "anio"
+        ):
+            raise RuntimeError(
+                f"No se pudo verificar la proyección del año {esperado['anio']}."
+            )
+
+    filas_cb = (
+        supabase.table("analisis_costo_beneficio").select("*")
+        .eq("empresa_id", str(empresa_id)).limit(2).execute().data or []
+    )
+    if len(filas_cb) != 1:
+        raise RuntimeError("No se encontró un único análisis costo-beneficio guardado.")
+    campos_cb = (
+        "inversion_total", "vpn_total", "relacion_costo_beneficio_dolares",
+        "payback_periodo_anios", "unidades_proyectadas", "beneficio_por_unidad",
+        "costo_por_unidad", "relacion_cb_unidades", "tasa_descuento",
+    )
+    if any(
+        not _valores_coinciden(analisis_payload.get(campo), filas_cb[0].get(campo))
+        for campo in campos_cb
+    ):
+        raise RuntimeError("La verificación del análisis costo-beneficio detectó diferencias.")
+
+    return {"proyecciones_guardadas": len(proyecciones_payload), "analisis_guardado": True}
+
+
+def reemplazar_operativizacion_transaccional(empresa_id, filas):
+    """Reemplaza el cuadro completo mediante una única transacción PostgreSQL."""
+    if not supabase or not empresa_id:
+        raise RuntimeError("Conexión o empresa_id inválido.")
+    payload = [dict(fila, empresa_id=str(empresa_id)) for fila in filas]
+    respuesta = supabase.rpc(
+        "reemplazar_operativizacion_seguro",
+        {"p_empresa_id": str(empresa_id), "p_filas": payload},
+    ).execute()
+    resultado = respuesta.data or {}
+    if int(resultado.get("actividades_guardadas", -1)) != len(payload):
+        raise RuntimeError("La cantidad de actividades guardadas no coincide con la enviada.")
+    return resultado
+
 
 def get_empresas():
     """
