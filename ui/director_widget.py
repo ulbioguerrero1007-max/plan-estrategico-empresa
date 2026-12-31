@@ -18,6 +18,7 @@ HTML = """
       <summary id="ep-director-memory-summary">Continuidad de trabajo · sesión</summary>
       <div class="ep-director-memory-list" id="ep-director-memory-list"></div>
       <div class="ep-director-memory-links" id="ep-director-memory-links"></div>
+      <div class="ep-director-memory-evidence" id="ep-director-memory-evidence"></div>
       <p>Registra: <code>guardar objetivo: …</code>, <code>guardar decisión: …</code> o <code>guardar pendiente: …</code>. Vincula: <code>vincular memoria: ID a actividad: …</code>. Estado: <code>marcar en progreso: ID</code> o <code>marcar atendido: ID</code>. Consulta: <code>ver seguimiento</code>. El cierre es declarado, no verificado. Elimina: <code>cerrar memoria: ID</code>; borra todo: <code>limpiar memoria</code>.</p>
     </details>
     <div class="ep-director-messages" id="ep-director-messages" role="log" aria-live="polite"></div>
@@ -71,7 +72,10 @@ CSS = """
 .ep-director-memory { padding:8px 14px;border-bottom:1px solid #e6eee9;background:#fbfdfc;font-size:10px;color:#58736f; }
 .ep-director-memory summary { cursor:pointer;font-weight:700;color:#176b68; }
 .ep-director-memory-list { display:grid;gap:5px;padding-top:8px; }
-.ep-director-memory-links { display:grid;gap:5px;padding-top:8px; }
+.ep-director-memory-links,.ep-director-memory-evidence { display:grid;gap:5px;padding-top:8px; }
+.ep-memory-evidence { padding:7px 9px;border:1px solid #d7e8df;border-radius:8px;background:#f7fbf8;color:#45605d;line-height:1.4; }
+.ep-memory-evidence strong { display:block;color:#176b68;font-size:9px;margin-bottom:3px; }
+.ep-memory-evidence small { display:block;color:#829492;font-size:9px;margin-top:3px; }
 .ep-memory-link { padding:7px 9px;border-left:3px solid #80b9a5;border-radius:7px;background:#f1f7f3;color:#45605d;line-height:1.4; }
 .ep-memory-link.is-unmatched { border-left-color:#c6b78b;background:#fbf8ef; }
 .ep-memory-link strong { display:block;margin-bottom:3px;color:#176b68;font-size:9px; }
@@ -111,6 +115,7 @@ export default function(component) {
   const suggestions=root.querySelector("#ep-director-suggestions"),pending=root.querySelector("#ep-director-pending");
   const memoryList=root.querySelector("#ep-director-memory-list");
   const memoryLinks=root.querySelector("#ep-director-memory-links");
+  const memoryEvidence=root.querySelector("#ep-director-memory-evidence");
   const memorySummary=root.querySelector("#ep-director-memory-summary");
   const input=root.querySelector("#ep-director-input"),context=root.querySelector("#ep-director-context");
   const subtitle=root.querySelector("#ep-director-subtitle"),listeners=[];
@@ -154,6 +159,19 @@ export default function(component) {
       ? "Términos compartidos: "+[...new Set(matches.flatMap(match=>match.terminos||[]))].join(", ")+". Coincidencia orientativa, no causalidad."
       : "La nota se conserva; puede corresponder a otro módulo o no compartir palabras con los hallazgos.";
     card.append(heading,body,meta);memoryLinks.appendChild(card);
+  });
+  memoryEvidence.replaceChildren();
+  (data?.memory_evidence||[]).forEach(item=>{
+    (item.actividades||[]).forEach(evidence=>{
+      const card=document.createElement("div"),heading=document.createElement("strong"),body=document.createElement("div"),meta=document.createElement("small");
+      card.className="ep-memory-evidence";
+      heading.textContent="EVIDENCIA DE ACTIVIDAD · "+(item.id||"");
+      body.textContent=String(evidence.actividad||"")+" — "+String(evidence.mensaje||"");
+      if(evidence.estado==="registrada_en_operativizacion"){
+        meta.textContent="Responsable: "+(evidence.responsable_registrado?"registrado":"pendiente")+" · Plazo: "+(evidence.plazo_registrado?"registrado":"pendiente")+(evidence.responsable?" · "+evidence.responsable:"")+(evidence.plazo?" · "+evidence.plazo:"");
+      }else{meta.textContent="Esta comprobación no acredita ejecución ni cumplimiento.";}
+      card.append(heading,body,meta);memoryEvidence.appendChild(card);
+    });
   });
   (data?.messages||[]).slice(-18).forEach(item=>{const n=document.createElement("div");n.className="ep-message "+(item.role==="user"?"user":"assistant");n.textContent=String(item.content||"");messages.appendChild(n);});
   context.textContent=(data?.module||"Centro Estratégico")+" · "+(data?.company||"Empresa")+" · "+(data?.route_label?"Ruta: "+data.route_label+" · ":"")+"Avance "+(data?.progress??0)+"% · "+(data?.diagnosis_status||"Estado no disponible");
