@@ -23,7 +23,7 @@ HTML = """
     </form>
     <footer class="ep-director-footer"><span>Las acciones requieren aprobación</span><button id="ep-director-clear">Limpiar chat</button></footer>
   </section>
-  <button class="ep-director-orb" id="ep-director-orb" aria-label="Abrir Director Virtual">
+  <button class="ep-director-orb" id="ep-director-orb" aria-label="Abrir Director Virtual" aria-expanded="false" aria-controls="ep-director-panel">
     <span class="ep-orb-mark"><i></i><i></i><i></i></span><span class="ep-orb-pulse"></span>
   </button>
 </div>
@@ -34,7 +34,7 @@ CSS = """
 #ep-director-root { font-family:var(--st-font,Inter,sans-serif); color:#17343a; }
 #ep-director-root * { box-sizing:border-box; }
 .ep-director-orb { position:fixed;z-index:999990;width:62px;height:62px;border:1px solid rgba(255,255,255,.72);border-radius:22px;background:linear-gradient(145deg,#123b43,#176b68 58%,#16a394);box-shadow:0 12px 34px rgba(13,55,58,.27),inset 0 1px 0 rgba(255,255,255,.3);display:grid;place-items:center;cursor:grab;touch-action:none;transition:box-shadow .2s,transform .2s; }
-.ep-director-orb:hover { transform:translateY(-2px);box-shadow:0 16px 38px rgba(13,55,58,.32); }
+.ep-director-orb:hover { transform:translateY(-2px);box-shadow:0 16px 38px rgba(13,55,58,.32); }\n.ep-director-orb:focus-visible,.ep-director-toast button:focus-visible,.ep-director-panel button:focus-visible,.ep-director-compose textarea:focus-visible { outline:3px solid #80d8c4;outline-offset:3px; }
 .ep-director-orb:active { cursor:grabbing; }
 .ep-orb-mark,.ep-brand-mark { position:relative;width:29px;height:29px;display:block; }
 .ep-orb-mark i,.ep-brand-mark span { position:absolute;display:block;width:18px;height:18px;border:2px solid #c7e8a2;border-radius:6px;transform:rotate(45deg); }
@@ -43,10 +43,10 @@ CSS = """
 .ep-orb-mark i:nth-child(3),.ep-brand-mark span:nth-child(3){left:12px;top:10px;border-color:#16d6b2}
 .ep-orb-pulse { position:absolute;inset:-5px;border:1px solid rgba(22,163,148,.38);border-radius:26px;animation:ep-pulse 3s ease-out infinite;pointer-events:none; }
 @keyframes ep-pulse { 0%{transform:scale(.92);opacity:.65}75%,100%{transform:scale(1.18);opacity:0} }
-.ep-director-toast { position:fixed;z-index:999989;display:flex;flex-direction:column;gap:4px;width:min(270px,calc(100vw - 100px));padding:12px 15px;border:1px solid #dbe9e3;border-radius:15px;background:rgba(255,255,255,.97);box-shadow:0 10px 30px rgba(16,43,53,.13);color:#315157;font-size:12px;line-height:1.45; }
+.ep-director-toast { position:fixed;z-index:999989;display:flex;flex-direction:column;gap:4px;width:min(270px,calc(100vw - 100px));padding:13px 34px 13px 15px;border:1px solid #dbe9e3;border-radius:16px;background:linear-gradient(145deg,#fff 0%,#f4faf7 100%);box-shadow:0 12px 32px rgba(16,43,53,.16);color:#315157;font-size:12px;line-height:1.5;animation:ep-toast-in .22s ease-out; }\n.ep-director-toast:after { content:"";position:absolute;right:19px;bottom:-7px;width:12px;height:12px;transform:rotate(45deg);background:#f7fbf9;border-right:1px solid #dbe9e3;border-bottom:1px solid #dbe9e3; }\n@keyframes ep-toast-in { from{opacity:0;transform:translateY(5px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)} }
 .ep-toast-label { font-size:9px;letter-spacing:.12em;font-weight:800;color:#16877c; }
 .ep-toast-close { position:absolute;right:7px;top:6px;border:0;background:transparent;color:#829492;font-size:17px;cursor:pointer; }
-.ep-director-panel { position:fixed;z-index:999991;width:min(390px,calc(100vw - 28px));height:min(590px,calc(100dvh - 110px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #dce9e4;border-radius:22px;background:#fbfdfc;box-shadow:0 24px 70px rgba(12,43,48,.24);color:#17343a; }
+.ep-director-panel { position:fixed;z-index:999991;width:min(390px,calc(100vw - 28px));height:min(590px,calc(100dvh - 110px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #dce9e4;border-radius:22px;background:#fbfdfc;box-shadow:0 24px 70px rgba(12,43,48,.24);color:#17343a; }\n.ep-director-panel:not([hidden]) { animation:ep-panel-in .2s ease-out; }\n@keyframes ep-panel-in { from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)} }
 .ep-director-panel[hidden],.ep-director-toast[hidden] { display:none!important; }
 .ep-director-header { min-height:68px;display:flex;align-items:center;gap:12px;padding:13px 16px;color:#fff;background:linear-gradient(120deg,#102b35,#176b68);cursor:grab;touch-action:none; }
 .ep-brand-mark { flex:0 0 31px; }
@@ -75,7 +75,7 @@ CSS = """
 .ep-director-footer { display:flex;justify-content:space-between;align-items:center;padding:9px 15px 11px;color:#829492;font-size:9px; }
 .ep-director-footer button { border:0;background:transparent;color:#62817b;font-size:9px;cursor:pointer; }
 @media(max-width:600px) { .ep-director-orb{width:56px;height:56px;border-radius:19px}.ep-director-panel{width:calc(100vw - 18px);height:min(72dvh,620px);border-radius:19px}.ep-director-toast{width:min(235px,calc(100vw - 82px))} }
-@media(prefers-reduced-motion:reduce) { .ep-orb-pulse{animation:none} }
+@media(prefers-reduced-motion:reduce) { .ep-orb-pulse,.ep-director-toast,.ep-director-panel{animation:none!important;transition:none!important} }
 """
 
 JS = r"""
@@ -91,16 +91,16 @@ export default function(component) {
   let opened=Boolean(data?.open),pos=(data?.position && data.position.x>0 && data.position.y>0)?data.position:{x:window.innerWidth-82,y:window.innerHeight-100};
   const clamp=()=>{pos.x=Math.max(8,Math.min(window.innerWidth-70,pos.x));pos.y=Math.max(8,Math.min(window.innerHeight-70,pos.y));};
   const place=()=>{clamp();orb.style.left=pos.x+"px";orb.style.top=pos.y+"px";panel.style.left=Math.max(8,Math.min(window.innerWidth-panel.offsetWidth-8,pos.x+62-panel.offsetWidth))+"px";panel.style.top=Math.max(8,Math.min(window.innerHeight-panel.offsetHeight-8,pos.y-panel.offsetHeight-12))+"px";toast.style.left=Math.max(8,Math.min(window.innerWidth-toast.offsetWidth-8,pos.x+68-toast.offsetWidth))+"px";toast.style.top=Math.max(8,Math.min(window.innerHeight-toast.offsetHeight-8,pos.y-toast.offsetHeight-10))+"px";};
-  const setOpen=value=>{opened=value;panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;place();setStateValue("open",opened);};
+  const setOpen=value=>{opened=value;panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;orb.setAttribute("aria-expanded",String(opened));orb.setAttribute("aria-expanded",String(opened));place();setStateValue("open",opened);if(opened)window.requestAnimationFrame(()=>input.focus());else orb.focus();};
   messages.replaceChildren();suggestions.replaceChildren();pending.replaceChildren();
   (data?.messages||[]).slice(-18).forEach(item=>{const n=document.createElement("div");n.className="ep-message "+(item.role==="user"?"user":"assistant");n.textContent=String(item.content||"");messages.appendChild(n);});
-  context.textContent=(data?.module||"Centro Estratégico")+" · "+(data?.company||"Empresa")+" · Avance "+(data?.progress??0)+"%";
+  context.textContent=(data?.module||"Centro Estratégico")+" · "+(data?.company||"Empresa")+" · Avance "+(data?.progress??0)+"%";\n  messages.scrollTop=messages.scrollHeight;
   subtitle.textContent=data?.module||"Estrategia en contexto";
   root.querySelector("#ep-toast-message").textContent=data?.suggestion||"Tengo una observación sobre esta pantalla.";
   panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;
   (data?.suggestions||[]).slice(0,3).forEach(item=>{const b=document.createElement("button");b.className="ep-suggestion";b.type="button";b.textContent=item.label;listen(b,"click",()=>setTriggerValue("send",item.prompt));suggestions.appendChild(b);});
   if(data?.pending){pending.hidden=false;const t=document.createElement("div");t.className="ep-pending-title";t.textContent=data.pending.title||"Propuesta pendiente";const d=document.createElement("div");d.textContent=data.pending.summary||"Revisa la propuesta antes de aplicarla.";pending.append(t,d);const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Ver detalles de la propuesta";const pre=document.createElement("pre");pre.textContent=data.pending.details||"Sin detalles adicionales.";pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.fontSize="10px";details.append(summary,pre);pending.append(details);if(data.can_edit){const a=document.createElement("div");a.className="ep-pending-actions";const yes=document.createElement("button"),no=document.createElement("button");yes.type=no.type="button";yes.textContent="Aprobar propuesta";no.textContent="Descartar";listen(yes,"click",()=>setTriggerValue("approve",true));listen(no,"click",()=>setTriggerValue("reject",true));a.append(yes,no);pending.append(a);}else{const note=document.createElement("div");note.textContent="Tu permiso es de lectura; puedes revisar, pero no aprobar.";pending.append(note);}}else{pending.hidden=true;}
-  listen(root.querySelector("#ep-director-minimize"),"click",()=>setOpen(false));
+  listen(root.querySelector("#ep-director-minimize"),"click",()=>setOpen(false));\n  listen(panel,"keydown",e=>{if(e.key==="Escape"){e.preventDefault();setOpen(false);}});
   listen(root.querySelector("#ep-toast-close"),"click",()=>{toast.hidden=true;if(data?.dismiss_id)setTriggerValue("dismiss",data.dismiss_id);});
   listen(root.querySelector("#ep-director-clear"),"click",()=>setTriggerValue("clear",true));
   listen(root.querySelector("#ep-director-form"),"submit",e=>{e.preventDefault();const v=input.value.trim();if(v){setTriggerValue("send",v);input.value="";}});
