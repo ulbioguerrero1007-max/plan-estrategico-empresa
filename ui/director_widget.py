@@ -113,12 +113,17 @@ export default function(component) {
 }
 """
 
+_DIRECTOR_COMPONENT = None
+
+
 def render_director_component(data, key):
     """Monta una instancia flotante con estado de interfaz controlado por Streamlit."""
-    component = st.components.v2.component(
-        "estratega_pro.director_virtual", html=HTML, css=CSS, js=JS, isolate_styles=True
-    )
-    return component(
+    global _DIRECTOR_COMPONENT
+    if _DIRECTOR_COMPONENT is None:
+        _DIRECTOR_COMPONENT = st.components.v2.component(
+            "estratega_pro.director_virtual", html=HTML, css=CSS, js=JS, isolate_styles=True
+        )
+    return _DIRECTOR_COMPONENT(
         key=key,
         data=data,
         default={"open": bool(data.get("open", False)), "position": data.get("position", {"x": 0, "y": 0})},
