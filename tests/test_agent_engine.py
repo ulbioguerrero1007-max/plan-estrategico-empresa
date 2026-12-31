@@ -137,6 +137,57 @@ class TestDirectorEngine(unittest.TestCase):
         }])
         self.assertEqual(findings[0]["confianza_evidencia"], "baja")
 
+
+    def test_detecta_estrategias_sin_vinculo_operativo_con_muestras_completas(self):
+        context = {
+            "page_key": "centro",
+            "datos_pantalla": {
+                "estrategias_generadas": {"registros": 2, "muestra": [
+                    {"id": "s1", "estrategia": "Aumentar ventas"},
+                    {"id": "s2", "estrategia": "Reducir costos"},
+                ]},
+                "operativizacion": {"registros": 1, "muestra": [
+                    {"estrategia_id": "s1", "descripcion_actividad": "Campaña"},
+                ]},
+            },
+        }
+        findings = detectar_observaciones(context)
+        item = next(x for x in findings if x["id"] == "strategies_without_linked_execution")
+        self.assertIn("1 de 2", item["detalle"])
+
+    def test_no_infiere_vinculos_con_muestras_limitadas(self):
+        context = {
+            "page_key": "centro",
+            "datos_pantalla": {
+                "estrategias_generadas": {"registros": 12, "muestra": [{"id": "s1"}], "muestra_limitada": True},
+                "operativizacion": {"registros": 20, "muestra": [{"estrategia_id": "s1"}], "muestra_limitada": True},
+            },
+        }
+        findings = detectar_observaciones(context)
+        self.assertNotIn("strategies_without_linked_execution", [x["id"] for x in findings])
+
+    def test_detecta_estrategias_ausentes_del_cmi(self):
+        context = {
+            "page_key": "centro",
+            "datos_empresa": {"analisis_cmi": "Estrategia|Perspectiva|KPIs\nAumentar ventas|Cliente|Retención"},
+            "datos_pantalla": {"estrategias_generadas": {"registros": 2, "muestra": [
+                {"id": "s1", "estrategia": "Aumentar ventas"},
+                {"id": "s2", "estrategia": "Reducir costos"},
+            ]}},
+        }
+        findings = detectar_observaciones(context)
+        item = next(x for x in findings if x["id"] == "strategies_without_cmi_link")
+        self.assertIn("1 de 2", item["detalle"])
+
+    def test_detecta_filas_cmi_sin_kpi(self):
+        context = {
+            "page_key": "cmi",
+            "datos_empresa": {"analisis_cmi": "Estrategia|Perspectiva|KPIs\nA|Cliente|\nB|Financiera|Margen"},
+            "datos_pantalla": {"estrategias_generadas": {"registros": 1, "muestra": [{"id": "s1", "estrategia": "A"}]}},
+        }
+        findings = detectar_observaciones(context)
+        self.assertIn("cmi_rows_without_kpi", [x["id"] for x in findings])
+
     def test_prioriza_por_impacto_y_urgencia(self):
         findings = priorizar_observaciones([
             {"id": "baja", "impacto": 1, "urgencia": 1, "severidad": "baja"},
