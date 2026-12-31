@@ -161,7 +161,6 @@ def detectar_observaciones(context):
                     f"Campo de plazo presente; {missing_deadline} registros sin valor entre {len(rows)} revisados; total de actividades: {total}.",
                 )
 
-    if page in ("centro", "operativizacion"):
     # Comparaciones cruzadas: solo con muestras completas para evitar falsos positivos.
     if page in ("centro", "estrategia", "planes", "operativizacion"):
         strategy_rows = _sample(context, "estrategias_generadas")
@@ -207,6 +206,7 @@ def detectar_observaciones(context):
                     "Campo KPIs presente en las filas del CMI guardado.",
                 )
 
+    if page in ("centro", "operativizacion"):
         budget = _table(context, "operativizacion")
         pg = _table(context, "perdida_ganancia")
         cb = _table(context, "analisis_costo_beneficio")
