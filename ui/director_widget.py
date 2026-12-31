@@ -1,0 +1,159 @@
+"""Componente flotante del Director Virtual mediante Streamlit Custom Components V2."""
+import streamlit as st
+
+HTML = """
+<div id="ep-director-root">
+  <div class="ep-director-toast" id="ep-director-toast" aria-live="polite">
+    <span class="ep-toast-label">DIRECTOR VIRTUAL</span><span id="ep-toast-message"></span>
+    <button class="ep-toast-close" id="ep-toast-close" aria-label="Cerrar">×</button>
+  </div>
+  <section class="ep-director-panel" id="ep-director-panel" aria-label="Director Virtual" hidden>
+    <header class="ep-director-header" id="ep-director-drag">
+      <div class="ep-brand-mark"><span></span><span></span><span></span></div>
+      <div class="ep-director-heading"><strong>Director Virtual</strong><small id="ep-director-subtitle">Estrategia en contexto</small></div>
+      <button class="ep-icon-button" id="ep-director-minimize" aria-label="Minimizar">−</button>
+    </header>
+    <div class="ep-director-context" id="ep-director-context"></div>
+    <div class="ep-director-messages" id="ep-director-messages" role="log" aria-live="polite"></div>
+    <div class="ep-director-suggestions" id="ep-director-suggestions"></div>
+    <div class="ep-director-pending" id="ep-director-pending" hidden></div>
+    <form class="ep-director-compose" id="ep-director-form">
+      <textarea id="ep-director-input" rows="1" maxlength="3000" placeholder="Pregunta sobre esta pantalla…" aria-label="Consulta al Director"></textarea>
+      <button type="submit" aria-label="Enviar consulta">↑</button>
+    </form>
+    <footer class="ep-director-footer"><span>Las acciones requieren aprobación</span><button id="ep-director-clear">Limpiar chat</button></footer>
+  </section>
+  <button class="ep-director-orb" id="ep-director-orb" aria-label="Abrir Director Virtual">
+    <span class="ep-orb-mark"><i></i><i></i><i></i></span><span class="ep-orb-pulse"></span>
+  </button>
+</div>
+"""
+
+CSS = """
+:host { display:block; width:100%; height:1px; overflow:visible !important; }
+#ep-director-root { font-family:var(--st-font,Inter,sans-serif); color:#17343a; }
+#ep-director-root * { box-sizing:border-box; }
+.ep-director-orb { position:fixed;z-index:999990;width:62px;height:62px;right:auto;bottom:auto;border:1px solid rgba(255,255,255,.72);border-radius:22px;background:linear-gradient(145deg,#123b43,#176b68 58%,#16a394);box-shadow:0 12px 34px rgba(13,55,58,.27),inset 0 1px 0 rgba(255,255,255,.3);display:grid;place-items:center;cursor:grab;touch-action:none;transition:box-shadow .2s,transform .2s; }
+.ep-director-orb:hover { transform:translateY(-2px);box-shadow:0 16px 38px rgba(13,55,58,.32); }
+.ep-director-orb:active { cursor:grabbing; }
+.ep-orb-mark,.ep-brand-mark { position:relative;width:29px;height:29px;display:block; }
+.ep-orb-mark i,.ep-brand-mark span { position:absolute;display:block;width:18px;height:18px;border:2px solid #c7e8a2;border-radius:6px;transform:rotate(45deg); }
+.ep-orb-mark i:nth-child(1),.ep-brand-mark span:nth-child(1){left:0;top:5px;opacity:.8}
+.ep-orb-mark i:nth-child(2),.ep-brand-mark span:nth-child(2){left:7px;top:0;border-color:#fff}
+.ep-orb-mark i:nth-child(3),.ep-brand-mark span:nth-child(3){left:12px;top:10px;border-color:#16d6b2}
+.ep-orb-pulse { position:absolute;inset:-5px;border:1px solid rgba(22,163,148,.38);border-radius:26px;animation:ep-pulse 3s ease-out infinite;pointer-events:none; }
+@keyframes ep-pulse { 0%{transform:scale(.92);opacity:.65}75%,100%{transform:scale(1.18);opacity:0} }
+.ep-director-toast { position:fixed;z-index:999989;display:flex;flex-direction:column;gap:4px;width:min(270px,calc(100vw - 100px));padding:12px 15px;border:1px solid #dbe9e3;border-radius:15px;background:rgba(255,255,255,.97);box-shadow:0 10px 30px rgba(16,43,53,.13);color:#315157;font-size:12px;line-height:1.45; }
+.ep-toast-label { font-size:9px;letter-spacing:.12em;font-weight:800;color:#16877c; }
+.ep-toast-close { position:absolute;right:7px;top:6px;border:0;background:transparent;color:#829492;font-size:17px;cursor:pointer; }
+.ep-director-panel { position:fixed;z-index:999991;width:min(390px,calc(100vw - 28px));height:min(590px,calc(100dvh - 110px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #dce9e4;border-radius:22px;background:#fbfdfc;box-shadow:0 24px 70px rgba(12,43,48,.24);color:#17343a; }
+.ep-director-panel[hidden],.ep-director-toast[hidden] { display:none!important; }
+.ep-director-header { min-height:68px;display:flex;align-items:center;gap:12px;padding:13px 16px;color:#fff;background:linear-gradient(120deg,#102b35,#176b68);cursor:grab;touch-action:none; }
+.ep-brand-mark { flex:0 0 31px; }
+.ep-brand-mark span { width:15px;height:15px;border-radius:5px; }
+.ep-brand-mark span:nth-child(1){left:0;top:7px}.ep-brand-mark span:nth-child(2){left:7px;top:0}.ep-brand-mark span:nth-child(3){left:14px;top:11px}
+.ep-director-heading { display:flex;flex-direction:column;gap:3px;flex:1; }
+.ep-director-heading strong { font-size:14px; }
+.ep-director-heading small { font-size:10px;color:#c7e8e2; }
+.ep-icon-button { width:30px;height:30px;border:1px solid rgba(255,255,255,.25);border-radius:9px;background:rgba(255,255,255,.1);color:#fff;font-size:20px;cursor:pointer; }
+.ep-director-context { padding:10px 16px;background:#f0f7f3;border-bottom:1px solid #e1ece6;font-size:10px;color:#58736f; }
+.ep-director-messages { flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px 14px 8px; }
+.ep-message { max-width:92%;padding:10px 12px;border-radius:14px;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere; }
+.ep-message.assistant { align-self:flex-start;background:#edf5f1;border:1px solid #e0ebe5;border-bottom-left-radius:5px;color:#29494b; }
+.ep-message.user { align-self:flex-end;background:#176b68;color:#fff;border-bottom-right-radius:5px; }
+.ep-director-suggestions { display:flex;gap:6px;flex-wrap:wrap;padding:7px 13px 10px; }
+.ep-suggestion { border:1px solid #cfe2d9;border-radius:999px;background:#fff;color:#176b68;padding:7px 10px;font-size:10px;cursor:pointer; }
+.ep-suggestion:hover { background:#edf7f2; }
+.ep-director-pending { margin:0 13px 10px;padding:11px;border:1px solid #e8d9b5;border-radius:13px;background:#fffaf0;font-size:11px;color:#66512b; }
+.ep-pending-title { font-weight:800;margin-bottom:4px; }
+.ep-pending-actions { display:flex;gap:7px;margin-top:9px; }
+.ep-pending-actions button { border:1px solid #d6c49a;border-radius:8px;background:#fff;padding:6px 10px;color:#66512b;font-size:10px;cursor:pointer; }
+.ep-pending-actions button:first-child { background:#176b68;border-color:#176b68;color:white; }
+.ep-director-compose { display:flex;align-items:flex-end;gap:8px;margin:0 12px;padding:8px;border:1px solid #dce8e2;border-radius:14px;background:#fff; }
+.ep-director-compose textarea { flex:1;min-width:0;max-height:90px;resize:vertical;border:0;outline:0;background:transparent;color:#17343a;font:inherit;font-size:12px;padding:5px; }
+.ep-director-compose button { width:32px;height:32px;border:0;border-radius:10px;background:#176b68;color:#fff;font-size:19px;cursor:pointer; }
+.ep-director-footer { display:flex;justify-content:space-between;align-items:center;padding:9px 15px 11px;color:#829492;font-size:9px; }
+.ep-director-footer button { border:0;background:transparent;color:#62817b;font-size:9px;cursor:pointer; }
+@media(max-width:600px) { .ep-director-orb{width:56px;height:56px;border-radius:19px}.ep-director-panel{width:calc(100vw - 18px);height:min(72dvh,620px);border-radius:19px}.ep-director-toast{width:min(235px,calc(100vw - 82px))} }
+@media (hover:none) and (pointer:coarse) { .ep-director-orb { touch-action:none; } }
+@media(prefers-reduced-motion:reduce) { .ep-orb-pulse{animation:none} }
+"""
+
+JS = r"""
+export default function(component) {
+  const {parentElement,data,setStateValue,setTriggerValue}=component;
+  const root=parentElement.querySelector("#ep-director-root");
+  const orb=root.querySelector("#ep-director-orb"),panel=root.querySelector("#ep-director-panel");
+  const toast=root.querySelector("#ep-director-toast"),messages=root.querySelector("#ep-director-messages");
+  const suggestions=root.querySelector("#ep-director-suggestions"),pending=root.querySelector("#ep-director-pending");
+  const input=root.querySelector("#ep-director-input"),context=root.querySelector("#ep-director-context");
+  const subtitle=root.querySelector("#ep-director-subtitle"),listeners=[];
+  const listen=(el,event,fn,opts)=>{el.addEventListener(event,fn,opts);listeners.push(()=>el.removeEventListener(event,fn,opts));};
+  let opened=Boolean(data?.open),pos=(data?.position && data.position.x>0 && data.position.y>0)?data.position:{x:window.innerWidth-82,y:window.innerHeight-100};
+  const clamp=()=>{pos.x=Math.max(8,Math.min(window.innerWidth-70,pos.x));pos.y=Math.max(8,Math.min(window.innerHeight-70,pos.y));};
+  const place=()=>{clamp();orb.style.left=pos.x+"px";orb.style.top=pos.y+"px";panel.style.left=Math.max(8,Math.min(window.innerWidth-panel.offsetWidth-8,pos.x+62-panel.offsetWidth))+"px";panel.style.top=Math.max(8,Math.min(window.innerHeight-panel.offsetHeight-8,pos.y-panel.offsetHeight-12))+"px";toast.style.left=Math.max(8,Math.min(window.innerWidth-toast.offsetWidth-8,pos.x+68-toast.offsetWidth))+"px";toast.style.top=Math.max(8,Math.min(window.innerHeight-toast.offsetHeight-8,pos.y-toast.offsetHeight-10))+"px";};
+  const setOpen=value=>{opened=value;panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;place();setStateValue("open",opened);};
+  messages.replaceChildren();suggestions.replaceChildren();pending.replaceChildren();\n  (data?.messages||[]).slice(-18).forEach(item=>{const n=document.createElement("div");n.className="ep-message "+(item.role==="user"?"user":"assistant");n.textContent=String(item.content||"");messages.appendChild(n);});
+  context.textContent=(data?.module||"Centro Estratégico")+" · "+(data?.company||"Empresa")+" · Avance "+(data?.progress??0)+"%";
+  subtitle.textContent=data?.module||"Estrategia en contexto";
+  root.querySelector("#ep-toast-message").textContent=data?.suggestion||"Tengo una observación sobre esta pantalla.";
+  panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;
+  (data?.suggestions||[]).slice(0,3).forEach(item=>{const b=document.createElement("button");b.className="ep-suggestion";b.type="button";b.textContent=item.label;listen(b,"click",()=>setTriggerValue("send",item.prompt));suggestions.appendChild(b);});
+  if(data?.pending){pending.hidden=false;const t=document.createElement("div");t.className="ep-pending-title";t.textContent=data.pending.title||"Propuesta pendiente";const d=document.createElement("div");d.textContent=data.pending.summary||"Revisa la propuesta antes de aplicarla.";pending.append(t,d);const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Ver detalles de la propuesta";const pre=document.createElement("pre");pre.textContent=data.pending.details||"Sin detalles adicionales.";pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.fontSize="10px";details.append(summary,pre);pending.append(details);if(data.can_edit){const a=document.createElement("div");a.className="ep-pending-actions";const yes=document.createElement("button"),no=document.createElement("button");yes.type=no.type="button";yes.textContent="Aprobar propuesta";no.textContent="Descartar";listen(yes,"click",()=>setTriggerValue("approve",true));listen(no,"click",()=>setTriggerValue("reject",true));a.append(yes,no);pending.append(a);}else{const note=document.createElement("div");note.textContent="Tu permiso es de lectura; puedes revisar, pero no aprobar.";pending.append(note);}}else{pending.hidden=true;}
+  listen(root.querySelector("#ep-director-minimize"),"click",()=>setOpen(false));
+  listen(root.querySelector("#ep-toast-close"),"click",()=>{toast.hidden=true;if(data?.dismiss_id)setTriggerValue("dismiss",data.dismiss_id);});
+  listen(root.querySelector("#ep-director-clear"),"click",()=>setTriggerValue("clear",true));
+  listen(root.querySelector("#ep-director-form"),"submit",e=>{e.preventDefault();const v=input.value.trim();if(v){setTriggerValue("send",v);input.value="";}});
+  let dragging=false,moved=false,suppressOrbClick=false,sx=0,sy=0,ox=0,oy=0;
+  const down=e=>{
+    // El propio icono es un botón y sí debe poder arrastrarse; solo ignoramos
+    // los controles internos de la cabecera del chat.
+    if(e.target.closest("#ep-director-drag button"))return;
+    dragging=true;moved=false;sx=e.clientX;sy=e.clientY;ox=pos.x;oy=pos.y;
+    if(e.currentTarget.setPointerCapture)e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move=e=>{
+    if(!dragging)return;
+    if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>4)moved=true;
+    pos={x:ox+e.clientX-sx,y:oy+e.clientY-sy};place();
+  };
+  const up=()=>{
+    if(!dragging)return;
+    dragging=false;place();setStateValue("position",pos);
+    if(moved){suppressOrbClick=true;window.setTimeout(()=>{suppressOrbClick=false;},0);}
+  };
+  listen(orb,"click",()=>{if(suppressOrbClick){suppressOrbClick=false;return;}setOpen(true);});
+  [orb,root.querySelector("#ep-director-drag")].forEach(el=>{listen(el,"pointerdown",down);listen(el,"pointermove",move);listen(el,"pointerup",up);listen(el,"pointercancel",up);});
+  listen(window,"resize",()=>{
+    const before={x:pos.x,y:pos.y};place();
+    if(before.x!==pos.x||before.y!==pos.y)setStateValue("position",pos);
+  });
+  place();
+  return ()=>listeners.forEach(fn=>fn());
+}
+"""
+
+_DIRECTOR_COMPONENT = None
+
+
+def render_director_component(data, key):
+    """Monta una instancia flotante con estado de interfaz controlado por Streamlit."""
+    global _DIRECTOR_COMPONENT
+    if _DIRECTOR_COMPONENT is None:
+        _DIRECTOR_COMPONENT = st.components.v2.component(
+            "estratega_pro.director_virtual", html=HTML, css=CSS, js=JS, isolate_styles=True
+        )
+    return _DIRECTOR_COMPONENT(
+        key=key,
+        data=data,
+        default={"open": bool(data.get("open", False)), "position": data.get("position", {"x": 0, "y": 0})},
+        on_open_change=lambda: None,
+        on_position_change=lambda: None,
+        on_send_change=lambda: None,
+        on_approve_change=lambda: None,
+        on_reject_change=lambda: None,
+        on_clear_change=lambda: None,
+        on_dismiss_change=lambda: None,
+        width="stretch",
+        height=1,
+    )
