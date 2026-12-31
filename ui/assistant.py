@@ -117,7 +117,7 @@ def render_asistente_guia(
         "Puedo ayudarte a interpretar esta pantalla y preparar propuestas."
     )
     st.session_state.setdefault(chat_key, [{"role": "assistant", "content": welcome}])
-    st.session_state.setdefault(position_key, {"x": 0, "y": 0})
+    st.session_state.setdefault(position_key, None)
     st.session_state.setdefault(open_key, False)
 
     dismissed = set(st.session_state.get(dismissed_key, []))
