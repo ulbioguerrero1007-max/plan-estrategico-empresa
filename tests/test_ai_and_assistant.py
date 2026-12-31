@@ -1,4 +1,7 @@
+import shutil
+import subprocess
 import sys
+import tempfile
 import types
 import unittest
 
@@ -207,6 +210,22 @@ class TestAIAndAssistant(unittest.TestCase):
         self.assertIn("suppressOrbClick", dw.JS)
         self.assertNotIn("supabase", dw.JS.lower())
         dw._DIRECTOR_COMPONENT = None
+
+
+    def test_javascript_del_componente_tiene_sintaxis_valida(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js no está disponible en este entorno.")
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".mjs", encoding="utf-8") as js_file:
+            js_file.write(dw.JS)
+            js_file.flush()
+            result = subprocess.run(
+                [node, "--check", js_file.name],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
