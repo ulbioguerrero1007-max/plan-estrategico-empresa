@@ -12,7 +12,7 @@ from agent.prioritization import priorizar_observaciones
 from agent.recommendation_engine import generar_recomendaciones
 from agent.learning import construir_perfil_aprendizaje, enriquecer_recomendaciones
 from agent.executive_diagnosis import construir_diagnostico_ejecutivo
-from agent.work_memory import procesar_comando_memoria
+from agent.work_memory import procesar_comando_memoria, relacionar_memoria_diagnostico
 from ui.director_widget import render_director_component
 
 
@@ -171,6 +171,9 @@ def render_asistente_guia(
 
     module = screen_context.get("modulo", "Centro Estratégico")
     diagnosis = construir_diagnostico_ejecutivo(screen_context, porcentaje)
+    memory_links = relacionar_memoria_diagnostico(
+        st.session_state[memory_key], diagnosis.get("prioridades", [])
+    )
     history_error = None
     history = []
     if authenticated_user_id and empresa_id:
@@ -265,6 +268,7 @@ def render_asistente_guia(
             "dismiss_id": first_recommendation.get("id") if first_recommendation else None,
             "messages": st.session_state[chat_key][-18:],
             "work_memory": st.session_state[memory_key][-8:],
+            "memory_links": memory_links,
             "suggestions": [
                 {"label": str(label)[:45], "prompt": str(prompt)[:1000]}
                 for label, prompt in quick_questions[:3]
