@@ -8,6 +8,12 @@ def generar_recomendaciones(observaciones, limite=3):
             accion = "Abre Ejecución y vincula cada estrategia prioritaria con actividades, responsables y plazos."
         elif item.get("id") == "activities_without_owner":
             accion = "Revisa la lista completa de actividades y asigna un responsable cuando corresponda."
+        elif item.get("id") == "strategies_without_linked_execution":
+            accion = "Abre Operativización y vincula cada estrategia con sus actividades mediante la relación de estrategia correspondiente."
+        elif item.get("id") == "strategies_without_cmi_link":
+            accion = "Revisa el CMI y agrega una fila de medición para cada estrategia pendiente, manteniendo el nombre de referencia coherente."
+        elif item.get("id") == "cmi_rows_without_kpi":
+            accion = "Completa el KPI de cada fila del CMI y verifica que su fórmula y frecuencia permitan medirlo."
         elif item.get("id") == "strategies_without_cmi":
             accion = "Define indicadores, fórmulas, metas y frecuencia de medición en el CMI."
         elif item.get("id") == "company_identity_incomplete":
