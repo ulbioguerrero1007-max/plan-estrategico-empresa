@@ -35,8 +35,20 @@ def _aplicar_accion_aprobada(empresa_id, accion, puede_editar=False):
             if not isinstance(valor, str) or not valor.strip() or len(valor) > 5000:
                 raise ValueError(f"El campo {campo} debe ser texto válido de hasta 5000 caracteres.")
             update_payload[campo] = valor.strip()
-        supabase.table("empresas").update(update_payload).eq("id", empresa_id).execute()
-        return "Cultura organizacional actualizada en Supabase."
+        result = (
+            supabase.table("empresas")
+            .update(update_payload)
+            .eq("id", empresa_id)
+            .select("id,mision,vision")
+            .single()
+            .execute()
+        )
+        persisted = getattr(result, "data", None)
+        if not isinstance(persisted, dict) or any(
+            persisted.get(field) != value for field, value in update_payload.items()
+        ):
+            raise RuntimeError("Supabase no confirmó la persistencia de la cultura organizacional.")
+        return "Cultura organizacional actualizada y verificada en Supabase."
 
     if tipo == "agregar_estrategia":
         cuadrante = str(datos.get("cuadrante", "")).strip().upper()
@@ -69,8 +81,20 @@ def _aplicar_accion_aprobada(empresa_id, accion, puede_editar=False):
             "actividades": actividades.strip(),
             "plan_asignado": plan,
         }
-        supabase.table("estrategias_generadas").insert(registro).execute()
-        return f"Estrategia [{cuadrante}] agregada correctamente."
+        result = (
+            supabase.table("estrategias_generadas")
+            .insert(registro)
+            .select("empresa_id,cuadrante,estrategia")
+            .single()
+            .execute()
+        )
+        persisted = getattr(result, "data", None)
+        if not isinstance(persisted, dict) or any(
+            persisted.get(field) != registro[field]
+            for field in ("empresa_id", "cuadrante", "estrategia")
+        ):
+            raise RuntimeError("Supabase no confirmó la persistencia de la estrategia.")
+        return f"Estrategia [{cuadrante}] agregada y verificada correctamente."
 
     raise ValueError(f"Tipo de acción no soportado: {tipo}")
 
