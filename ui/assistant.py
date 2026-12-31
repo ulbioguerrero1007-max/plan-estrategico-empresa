@@ -254,6 +254,7 @@ def render_asistente_guia(
         {
             "company": str(empresa_nombre or "Empresa"),
             "module": str(module),
+            "route_label": " → ".join(screen_context.get("ruta_reciente", [])[-4:]),
             "progress": int(porcentaje or 0),
             "suggestion": suggestion_text,
             "priority_label": priority_label,
