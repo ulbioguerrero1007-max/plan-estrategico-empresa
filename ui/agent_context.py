@@ -12,6 +12,7 @@ PAGE_TABLES = {
     "semaforizacion": ["estrategias_generadas", "foda_cruzado", "matrices"],
     "operativizacion": ["operativizacion", "perdida_ganancia", "proyeccion_financiera", "analisis_costo_beneficio"],
     "dashboard": ["estrategias_generadas", "foda_cruzado", "matrices", "operativizacion", "perdida_ganancia", "proyeccion_financiera"],
+    "inteligencia": [],
     "exportacion": ["estrategias_generadas", "foda_cruzado", "operativizacion", "perdida_ganancia", "proyeccion_financiera"],
 }
 
@@ -156,6 +157,16 @@ PAGE_CONTEXTS = {
             ("Leer resultados", "Dame una lectura ejecutiva de los indicadores disponibles y sus limitaciones."),
             ("Identificar señales", "¿Qué señales importantes debería observar en los resultados actuales?"),
             ("Preparar decisiones", "¿Qué preguntas de gestión debería responder antes de tomar decisiones con estos resultados?"),
+        ],
+    },
+    "inteligencia": {
+        "modulo": "Inteligencia Evolutiva",
+        "objetivo": "interpretar la recurrencia de hallazgos y el historial de seguimiento",
+        "enfoque": "patrones históricos, cambios de evidencia, estados declarados y límites de interpretación",
+        "preguntas": [
+            ("Interpretar reincidencias", "Analiza los hallazgos recurrentes del historial y explica qué evidencia nueva debería revisarse."),
+            ("Revisar seguimiento", "Resume los estados declarados de seguimiento y aclara qué no puede concluirse de ellos."),
+            ("Priorizar revisión", "¿Qué patrón recurrente merece revisión primero según la severidad y evidencia actual?"),
         ],
     },
     "exportacion": {
