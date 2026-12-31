@@ -256,7 +256,9 @@ def render_asistente_guia(
             suggestion_text += f" Contexto histórico: {historical_context}"
         priority_label = f"PRIORIDAD {str(first_recommendation.get('severidad') or 'EN REVISIÓN').upper()}"
     else:
-        suggestion_text = diagnosis["titular"]
+        suggestion_text = (
+            "" if dismiss_id in dismissed else diagnosis["titular"]
+        )
         priority_label = "ESTADO DEL MÓDULO"
 
     # Primero se muestran preguntas específicas de la pantalla activa.
