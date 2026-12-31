@@ -155,6 +155,28 @@ def inject_custom_css():
         .main div[data-testid="stRadio"] div[role="radiogroup"] label:hover {
             border-color:#9bc9bd; background:#fff;
         }
+        .ep-page-heading {
+            position:relative; overflow:hidden; margin:0 0 1.15rem;
+            padding:1.25rem 1.45rem; border:1px solid #dce9e4;
+            border-radius:17px; background:linear-gradient(110deg,#ffffff 0%,#f1f8f5 100%);
+            box-shadow:0 6px 20px rgba(16,43,53,.045);
+        }
+        .ep-page-heading:before {
+            content:""; position:absolute; left:0; top:0; bottom:0; width:5px;
+            background:linear-gradient(180deg,#16a394,#c7e8a2);
+        }
+        .ep-page-kicker {
+            margin:0 0 5px; color:#16877c; font-size:.66rem;
+            font-weight:800; letter-spacing:.14em; text-transform:uppercase;
+        }
+        .ep-page-title {
+            margin:0; color:#142b35; font:800 clamp(1.2rem,2vw,1.65rem) 'Manrope',sans-serif;
+            letter-spacing:-.04em; line-height:1.2;
+        }
+        .ep-page-description {
+            margin:7px 0 0; color:#6b7f80; font-size:.9rem; line-height:1.5;
+            max-width:900px;
+        }
         .ep-workspace-nav-heading {
             display:flex; align-items:center; justify-content:space-between;
             gap:12px; margin:0 0 8px; padding:0 2px;
@@ -198,6 +220,24 @@ def inject_custom_css():
         unsafe_allow_html=True,
     )
 
+
+
+def render_page_header(title, description="", section="ESTRATEGA PRO"):
+    """Encabezado uniforme para los módulos de trabajo."""
+    title_safe = html.escape(str(title))
+    description_safe = html.escape(str(description))
+    section_safe = html.escape(str(section))
+    description_html = (
+        f'<p class="ep-page-description">{description_safe}</p>'
+        if description_safe else ""
+    )
+    st.markdown(
+        f'<section class="ep-page-heading">'
+        f'<p class="ep-page-kicker">{section_safe}</p>'
+        f'<h1 class="ep-page-title">{title_safe}</h1>'
+        f'{description_html}</section>',
+        unsafe_allow_html=True,
+    )
 
 
 def render_workspace_navigation(section_label, options, key):
