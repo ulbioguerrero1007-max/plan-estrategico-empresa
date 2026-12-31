@@ -87,11 +87,11 @@ export default function(component) {
   const input=root.querySelector("#ep-director-input"),context=root.querySelector("#ep-director-context");
   const subtitle=root.querySelector("#ep-director-subtitle"),listeners=[];
   const listen=(el,event,fn,opts)=>{el.addEventListener(event,fn,opts);listeners.push(()=>el.removeEventListener(event,fn,opts));};
-  let opened=Boolean(data?.open),pos=data?.position||{x:window.innerWidth-82,y:window.innerHeight-100};
+  let opened=Boolean(data?.open),pos=(data?.position && data.position.x>0 && data.position.y>0)?data.position:{x:window.innerWidth-82,y:window.innerHeight-100};
   const clamp=()=>{pos.x=Math.max(8,Math.min(window.innerWidth-70,pos.x));pos.y=Math.max(8,Math.min(window.innerHeight-70,pos.y));};
   const place=()=>{clamp();orb.style.left=pos.x+"px";orb.style.top=pos.y+"px";panel.style.left=Math.max(8,Math.min(window.innerWidth-panel.offsetWidth-8,pos.x+62-panel.offsetWidth))+"px";panel.style.top=Math.max(8,Math.min(window.innerHeight-panel.offsetHeight-8,pos.y-panel.offsetHeight-12))+"px";toast.style.left=Math.max(8,Math.min(window.innerWidth-toast.offsetWidth-8,pos.x+68-toast.offsetWidth))+"px";toast.style.top=Math.max(8,Math.min(window.innerHeight-toast.offsetHeight-8,pos.y-toast.offsetHeight-10))+"px";};
   const setOpen=value=>{opened=value;panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;place();setStateValue("open",opened);};
-  (data?.messages||[]).slice(-18).forEach(item=>{const n=document.createElement("div");n.className="ep-message "+(item.role==="user"?"user":"assistant");n.textContent=String(item.content||"");messages.appendChild(n);});
+  messages.replaceChildren();suggestions.replaceChildren();pending.replaceChildren();\n  (data?.messages||[]).slice(-18).forEach(item=>{const n=document.createElement("div");n.className="ep-message "+(item.role==="user"?"user":"assistant");n.textContent=String(item.content||"");messages.appendChild(n);});
   context.textContent=(data?.module||"Centro Estratégico")+" · "+(data?.company||"Empresa")+" · Avance "+(data?.progress??0)+"%";
   subtitle.textContent=data?.module||"Estrategia en contexto";
   root.querySelector("#ep-toast-message").textContent=data?.suggestion||"Tengo una observación sobre esta pantalla.";
