@@ -148,7 +148,7 @@ def render_asistente_guia(
     dismissed = set(st.session_state.get(dismissed_key, []))
     recommendations = [
         item for item in _get_recommendations(screen_context)
-        if item.get("id") not in dismissed
+        if str(item.get("id")) not in dismissed
     ]
     first_recommendation = recommendations[0] if recommendations else None
     suggestion_text = (
