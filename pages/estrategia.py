@@ -1,5 +1,7 @@
 """Agrupa formulación, planes funcionales y cuadro de mando."""
 
+import streamlit as st
+
 from ui.theme import render_workspace_navigation
 
 from views.estrategia import render_estrategia as render_formulacion
