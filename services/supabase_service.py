@@ -409,43 +409,27 @@ def mostrar_imagen_bd(imagen_data, caption="Imagen", width=None):
 
 def reemplazar_filas_seguro(tabla, empresa_id, nuevas_filas, tipo_matriz=None):
     """
-    Reemplaza filas de una tabla por empresa_id de forma segura:
-    respalda las filas actuales antes de borrar y las restaura si el insert falla.
+    Reemplaza matrices o FODA cruzado mediante una transacción PostgreSQL.
+    La lista de tablas está limitada dentro de la función SQL.
     """
     if not supabase or not empresa_id:
         raise RuntimeError("Conexión o empresa_id inválido.")
 
-    # 1. Respaldo previo
-    q_sel = supabase.table(tabla).select("*").eq("empresa_id", empresa_id)
-    if tipo_matriz:
-        q_sel = q_sel.eq("tipo_matriz", tipo_matriz)
-    respaldo = q_sel.execute().data or []
-
-    # 2. Borrado controlado
-    q_del = supabase.table(tabla).delete().eq("empresa_id", empresa_id)
-    if tipo_matriz:
-        q_del = q_del.eq("tipo_matriz", tipo_matriz)
-    q_del.execute()
-
-    # 3. Inserción con restauración automática ante fallo
-    if nuevas_filas:
-        try:
-            supabase.table(tabla).insert(nuevas_filas).execute()
-        except Exception as err:
-            if respaldo:
-                filas_restaurar = [
-                    {k: v for k, v in row.items() if k not in ("id", "created_at")}
-                    for row in respaldo
-                ]
-                try:
-                    supabase.table(tabla).insert(filas_restaurar).execute()
-                except Exception as restore_err:
-                    raise RuntimeError(
-                        f"Falló la inserción en '{tabla}' y también la restauración "
-                        f"del respaldo de la empresa {empresa_id}. "
-                        "Se requiere revisar la tabla antes de volver a guardar."
-                    ) from restore_err
-            raise
+    payload = [dict(fila, empresa_id=str(empresa_id)) for fila in nuevas_filas]
+    respuesta = supabase.rpc(
+        "reemplazar_filas_empresa_seguro",
+        {
+            "p_tabla": str(tabla),
+            "p_empresa_id": str(empresa_id),
+            "p_filas": payload,
+            "p_tipo_matriz": tipo_matriz,
+        },
+    ).execute()
+    resultado = respuesta.data or {}
+    if int(resultado.get("registros_guardados", -1)) != len(payload):
+        raise RuntimeError("La cantidad de registros reemplazados no coincide con la enviada.")
+    invalidar_cache_empresa(empresa_id)
+    return resultado
 
 
 def eliminar_empresa_segura(empresa_id):
