@@ -32,31 +32,29 @@ inject_custom_css()
 
 
 def _render_page_with_agent(page_key, render_fn):
-    """Renderiza el módulo y carga el contexto del Director según la subpantalla activa."""
+    """Renderiza el módulo a ancho completo y monta el Director flotante."""
     ctx = st.session_state.get("_app_ctx", {})
 
-    # Espacio de trabajo en dos zonas: contenido principal y Director Virtual.
-    col_contenido, col_director = st.columns([2.15, 1], gap="large")
-    with col_contenido:
-        render_fn()
+    # El módulo ocupa todo el ancho disponible; el Director no reserva una columna.
+    render_fn()
 
     # Los controladores de submódulo seleccionan el contexto específico del agente.
     agent_page_key = st.session_state.pop("_director_page_key", page_key)
     page_context = set_page_agent_context(ctx, agent_page_key)
     st.session_state["_app_ctx"] = ctx
 
-    with col_director:
-        with st.container(key="ep-director-panel"):
-            render_asistente_guia(
-                ctx["empresa_id"],
-                ctx.get("empresa_seleccionada")
-                or ctx.get("empresa_data", {}).get("nombre", "Empresa"),
-                ctx.get("progreso_res", (0, [], ""))[0],
-                ctx.get("progreso_res", (0, [], ""))[2],
-                puede_editar=ctx.get("puede_editar", False),
-                perfil_vista=ctx.get("perfil_vista", "Empresario"),
-                screen_context=page_context,
-            )
+    user = st.session_state.get("user")
+    render_asistente_guia(
+        ctx["empresa_id"],
+        ctx.get("empresa_seleccionada")
+        or ctx.get("empresa_data", {}).get("nombre", "Empresa"),
+        ctx.get("progreso_res", (0, [], ""))[0],
+        ctx.get("progreso_res", (0, [], ""))[2],
+        puede_editar=ctx.get("puede_editar", False),
+        perfil_vista=ctx.get("perfil_vista", "Empresario"),
+        screen_context=page_context,
+        user_id=getattr(user, "id", None),
+    )
 
 def aplicacion_principal():
     # Cache temporal por render: evita repetir lecturas entre progreso, pantalla y Director.
