@@ -23,6 +23,12 @@ class WorkMemoryTests(unittest.TestCase):
         self.assertIn("supera el límite", answer)
         self.assertEqual(memory, [])
 
+    def test_clear_all_session_memory(self):
+        initial = [{"id": "ABC123", "tipo": "pendiente", "text": "Validar indicadores"}]
+        answer, memory = procesar_comando_memoria("limpiar memoria", initial)
+        self.assertIn("limpiado", answer)
+        self.assertEqual(memory, [])
+
     def test_list_empty_memory(self):
         answer, memory = procesar_comando_memoria("ver memoria", [])
         self.assertIn("Todavía no hay", answer)
