@@ -168,7 +168,7 @@ def render_asistente_guia(
             "details": json.dumps(pending_action.get("datos", {}), ensure_ascii=False, indent=2)[:3000],
         }
 
-    component_key = "ep_director_floating_component"
+    component_key = _scope_key(user_id, empresa_id, "global", "component")
     result = render_director_component(
         {
             "company": str(empresa_nombre or "Empresa"),
