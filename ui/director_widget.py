@@ -132,7 +132,8 @@ def render_director_component(data, key):
         on_send_change=lambda: None,
         on_approve_change=lambda: None,
         on_reject_change=lambda: None,
-        on_clear_change=lambda: None,\n        on_dismiss_change=lambda: None,
+        on_clear_change=lambda: None,
+        on_dismiss_change=lambda: None,
         width="stretch",
         height=1,
     )
