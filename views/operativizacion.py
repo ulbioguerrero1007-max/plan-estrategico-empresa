@@ -475,11 +475,11 @@ def render_operativizacion():
             
             fig = go.Figure()
             fig.add_trace(go.Scatter(x=df_proy['anio'], y=df_proy['ingresos_proyectados'], 
-                                   mode='lines+markers', name='Ingresos', line=dict(color='green')))
+                                   mode='lines+markers', name='Ingresos', line=dict(color='#176B68', width=3)))
             fig.add_trace(go.Scatter(x=df_proy['anio'], y=df_proy['costos_proyectados'], 
-                                   mode='lines+markers', name='Costos', line=dict(color='red')))
+                                   mode='lines+markers', name='Costos', line=dict(color='#D9A441', width=3)))
             fig.add_trace(go.Scatter(x=df_proy['anio'], y=df_proy['utilidad_neta_proyectada'], 
-                                   mode='lines+markers', name='Utilidad Neta Estimada', line=dict(color='blue')))
+                                   mode='lines+markers', name='Utilidad Neta Estimada', line=dict(color='#16A394', width=3)))
             fig.update_layout(title="Proyección Financiera", xaxis_title="Año", yaxis_title="Monto ($)")
             st.plotly_chart(fig, use_container_width=True)
             
