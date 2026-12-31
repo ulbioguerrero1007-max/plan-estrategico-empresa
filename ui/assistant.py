@@ -10,6 +10,7 @@ from services.supabase_service import (supabase, registrar_historial_director, o
 from agent.observations import detectar_observaciones
 from agent.prioritization import priorizar_observaciones
 from agent.recommendation_engine import generar_recomendaciones
+from agent.learning import construir_perfil_aprendizaje, enriquecer_recomendaciones
 from agent.executive_diagnosis import construir_diagnostico_ejecutivo
 from ui.director_widget import render_director_component
 
@@ -178,13 +179,16 @@ def render_asistente_guia(
             screen_context["historial_seguimiento"] = [
                 {
                     "titulo": item.get("titulo"),
+                    "hallazgo_id": item.get("hallazgo_id"),
+                    "huella": item.get("huella"),
                     "estado": item.get("estado"),
                     "modulo": item.get("modulo"),
                     "evidencia": item.get("evidencia"),
                     "recomendacion": item.get("recomendacion"),
                 }
-                for item in history[:12]
+                for item in history[:30]
             ]
+            screen_context["perfil_aprendizaje"] = construir_perfil_aprendizaje(history)
         except Exception as exc:
             history_error = str(exc)
     welcome = (
@@ -204,6 +208,7 @@ def render_asistente_guia(
         if str(item.get("id")) not in dismissed
     ]
     recommendations = _filtrar_recomendaciones_atendidas(recommendations, history)
+    recommendations = enriquecer_recomendaciones(recommendations, history)
     first_recommendation = recommendations[0] if recommendations else None
     suggestion_text = (
         str(first_recommendation.get("recomendacion") or first_recommendation.get("detalle") or "")
