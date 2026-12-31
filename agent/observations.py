@@ -106,4 +106,58 @@ def detectar_observaciones(context):
                 "estrategias_generadas con registros y analisis_cmi vacío.",
             )
 
+    if page in ("centro", "operativizacion"):
+        rows = _sample(context, "operativizacion")
+        if rows:
+            deadline_keys = ("plazo", "fecha_limite", "fecha_inicio", "fecha_fin")
+            has_deadline_column = any(
+                isinstance(row, dict) and any(key in row for key in deadline_keys)
+                for row in rows
+            )
+            missing_deadline = (
+                sum(
+                    1 for row in rows
+                    if isinstance(row, dict) and not _has_value(row, deadline_keys)
+                )
+                if has_deadline_column else 0
+            )
+            if missing_deadline:
+                total = _count(context, "operativizacion")
+                qualifier = " en la muestra revisada" if _table(context, "operativizacion").get("muestra_limitada") else ""
+                add(
+                    "activities_without_deadline",
+                    "Completar plazos de actividades",
+                    f"{missing_deadline} de {len(rows)} actividades{qualifier} no muestran un plazo o fecha.",
+                    "media", 3, 3, "Ejecución",
+                    f"Campo de plazo presente; {missing_deadline} registros sin valor entre {len(rows)} revisados; total de actividades: {total}.",
+                )
+
+    if page in ("centro", "operativizacion"):
+        budget = _table(context, "operativizacion")
+        pg = _table(context, "perdida_ganancia")
+        cb = _table(context, "analisis_costo_beneficio")
+        budget_rows = _sample(context, "operativizacion")
+        has_positive_cost = any(
+            isinstance(row, dict)
+            and isinstance(row.get("costo"), (int, float))
+            and row.get("costo") > 0
+            for row in budget_rows
+        )
+        if _count(context, "operativizacion") and not _count(context, "perdida_ganancia") and has_positive_cost:
+            add(
+                "budget_without_pyg",
+                "Contrastar presupuesto con resultados reales",
+                "La muestra contiene costos positivos, pero no se encontró un Estado de Pérdidas y Ganancias registrado.",
+                "media", 4, 3, "Finanzas",
+                "operativizacion con costos positivos y perdida_ganancia con cero registros.",
+            )
+        if _count(context, "operativizacion") and not _count(context, "analisis_costo_beneficio") and has_positive_cost:
+            add(
+                "budget_without_cost_benefit",
+                "Completar evaluación costo-beneficio",
+                "Hay actividades con costos positivos, pero no se encontró un análisis costo-beneficio guardado.",
+                "media", 4, 2, "Finanzas",
+                "operativizacion con costos positivos y analisis_costo_beneficio con cero registros.",
+            )
+
     return findings
