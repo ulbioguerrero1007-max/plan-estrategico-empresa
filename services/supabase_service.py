@@ -181,7 +181,7 @@ def guardar_paquete_financiero(empresa_id, proyecciones, analisis):
     campos_cb = (
         "inversion_total", "vpn_total", "relacion_costo_beneficio_dolares",
         "payback_periodo_anios", "unidades_proyectadas", "beneficio_por_unidad",
-        "costo_por_unidad", "relacion_cb_unidades", "tasa_descuento",
+        "costo_por_unidad", "relacion_cb_unidades", "tasa_descuento", "tasa_impuesto",
     )
     if any(
         not _valores_coinciden(analisis_payload.get(campo), filas_cb[0].get(campo))
