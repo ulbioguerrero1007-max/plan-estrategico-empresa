@@ -3,6 +3,7 @@ import unittest
 from agent.observations import detectar_observaciones
 from agent.prioritization import priorizar_observaciones
 from agent.recommendation_engine import generar_recomendaciones
+from agent.executive_diagnosis import construir_diagnostico_ejecutivo
 
 
 class TestDirectorEngine(unittest.TestCase):
@@ -187,6 +188,38 @@ class TestDirectorEngine(unittest.TestCase):
         }
         findings = detectar_observaciones(context)
         self.assertIn("cmi_rows_without_kpi", [x["id"] for x in findings])
+
+
+    def test_diagnostico_ejecutivo_prioriza_y_explica_evidencia(self):
+        context = {
+            "page_key": "centro",
+            "modulo": "Centro Estratégico",
+            "datos_pantalla": {
+                "estrategias_generadas": {"registros": 2, "muestra": []},
+                "operativizacion": {"registros": 0, "muestra": []},
+            },
+        }
+        result = construir_diagnostico_ejecutivo(context, avance=45)
+        self.assertEqual(result["estado"], "Requiere atención prioritaria")
+        self.assertIn("TRES PRIORIDADES RECOMENDADAS", result["texto"])
+        self.assertIn("45%", result["texto"])
+        self.assertGreaterEqual(result["hallazgos"], 1)
+
+    def test_diagnostico_no_califica_como_sano_si_no_hay_datos(self):
+        result = construir_diagnostico_ejecutivo({"page_key": "centro", "datos_pantalla": {}})
+        self.assertIn("insuficiente", result["texto"].lower())
+        self.assertNotEqual(result["estado"], "Sin brechas detectadas en los datos revisados")
+
+    def test_diagnostico_declara_muestras_limitadas(self):
+        context = {
+            "page_key": "centro",
+            "datos_pantalla": {
+                "operativizacion": {"registros": 12, "muestra": [{"actividad": "A"}], "muestra_limitada": True},
+            },
+        }
+        result = construir_diagnostico_ejecutivo(context)
+        self.assertTrue(result["muestras_limitadas"])
+        self.assertIn("Limitación", result["texto"])
 
     def test_prioriza_por_impacto_y_urgencia(self):
         findings = priorizar_observaciones([
