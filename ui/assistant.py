@@ -210,17 +210,31 @@ def render_asistente_guia(
     recommendations = _filtrar_recomendaciones_atendidas(recommendations, history)
     recommendations = enriquecer_recomendaciones(recommendations, history)
     first_recommendation = recommendations[0] if recommendations else None
-    suggestion_text = (
-        str(first_recommendation.get("recomendacion") or first_recommendation.get("detalle") or "")
-        if first_recommendation else diagnosis["titular"]
-    )
-    quick_questions = [
-        ("Diagnóstico ejecutivo", "Prepara un diagnóstico ejecutivo actualizado del plan. Expón el estado general, las tres prioridades principales, sus evidencias y las limitaciones de los datos. No inventes indicadores ni porcentajes."),
-        ("Seguimiento", "seguimiento"),
-    ] + (screen_context.get("preguntas_rapidas") or [
+    if first_recommendation:
+        recommendation_title = str(first_recommendation.get("titulo") or "Prioridad detectada").strip()
+        recommendation_action = str(
+            first_recommendation.get("recomendacion") or first_recommendation.get("detalle") or ""
+        ).strip()
+        evidence = str(first_recommendation.get("evidencia") or "Evidencia no especificada").strip()
+        confidence = str(first_recommendation.get("confianza_evidencia") or "no determinada").strip()
+        suggestion_text = (
+            f"{recommendation_title}. {recommendation_action} "
+            f"Evidencia: {evidence} Confianza: {confidence}."
+        )
+        priority_label = f"PRIORIDAD {str(first_recommendation.get('severidad') or 'EN REVISIÓN').upper()}"
+    else:
+        suggestion_text = diagnosis["titular"]
+        priority_label = "ESTADO DEL MÓDULO"
+
+    # Primero se muestran preguntas específicas de la pantalla activa.
+    # El diagnóstico general y el seguimiento siguen disponibles como accesos secundarios.
+    quick_questions = (screen_context.get("preguntas_rapidas") or [
         ("¿Qué hago ahora?", "¿Qué debería priorizar en esta pantalla y por qué?"),
         ("Detectar mejoras", "Analiza los datos de este módulo y señala oportunidades de mejora."),
-    ])
+    ]) + [
+        ("Diagnóstico ejecutivo", "Prepara un diagnóstico ejecutivo actualizado del plan. Expón el estado general, las tres prioridades principales, sus evidencias y las limitaciones de los datos. No inventes indicadores ni porcentajes."),
+        ("Seguimiento", "seguimiento"),
+    ]
     pending_action = st.session_state.get(pending_key)
     pending_view = None
     if isinstance(pending_action, dict):
@@ -237,6 +251,8 @@ def render_asistente_guia(
             "module": str(module),
             "progress": int(porcentaje or 0),
             "suggestion": suggestion_text,
+            "priority_label": priority_label,
+            "diagnosis_status": str(diagnosis.get("estado") or "Estado no disponible"),
             "dismiss_id": first_recommendation.get("id") if first_recommendation else None,
             "messages": st.session_state[chat_key][-18:],
             "suggestions": [
