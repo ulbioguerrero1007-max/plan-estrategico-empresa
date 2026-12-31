@@ -1,5 +1,7 @@
 """Contexto funcional y datos de pantalla del Director Virtual."""
 import math
+import hashlib
+import streamlit as st
 from services.supabase_service import get_datos_tabla
 
 PAGE_TABLES = {
@@ -209,8 +211,28 @@ def set_page_agent_context(app_context, page_key):
         else:
             datos_empresa[key] = str(value)[:2500]
 
+    # Memoria local de navegación: continuidad entre módulos para esta sesión,
+    # aislada por usuario y empresa. No se envía a servicios externos.
+    usuario = st.session_state.get("user")
+    usuario_id = str(getattr(usuario, "id", "") or app_context.get("user_id") or "sesion")
+    scope = hashlib.sha256(
+        f"{usuario_id}|{empresa_id or 'sin_empresa'}".encode("utf-8")
+    ).hexdigest()[:20]
+    route_key = f"_ep_director_route_{scope}"
+    route = st.session_state.get(route_key, [])
+    if not isinstance(route, list):
+        route = []
+    if not route or route[-1].get("page_key") != page_key:
+        route.append({"page_key": page_key, "modulo": page["modulo"]})
+    route = route[-6:]
+    st.session_state[route_key] = route
+    previous_module = route[-2]["modulo"] if len(route) > 1 else None
+
     context = {
         "page_key": page_key,
+        "ruta_reciente": [item["modulo"] for item in route],
+        "modulo_anterior": previous_module,
+        "transicion_modulo": bool(previous_module and previous_module != page["modulo"]),
         "datos_pantalla": datos_pantalla,
         "datos_empresa": datos_empresa,
         "modulo": page["modulo"],
