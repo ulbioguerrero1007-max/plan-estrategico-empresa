@@ -30,6 +30,9 @@ from services.supabase_service import (
     guardar_analisis_db,
     mostrar_imagen_bd,
     reemplazar_filas_seguro,
+    guardar_estado_resultados,
+    guardar_paquete_financiero,
+    reemplazar_operativizacion_transaccional,
     save_image,
     supabase,
 )
@@ -72,7 +75,7 @@ def render_operativizacion():
             with st.spinner("Desglosando estrategias en actividades..."):
                 try:
                     # Obtener operativización existente para preservar datos ya ingresados
-                    df_oper_existente = get_datos_tabla('operativizacion', empresa_id)
+                    df_oper_existente = get_datos_tabla('operativizacion', empresa_id, strict=True)
                     datos_existentes = {}
                     if not df_oper_existente.empty:
                         for _, row in df_oper_existente.iterrows():
@@ -83,9 +86,8 @@ def render_operativizacion():
                                 'costo': row.get('costo', 0)
                             }
                     
-                    # Eliminar operativización anterior
-                    supabase.table('operativizacion').delete().eq('empresa_id', empresa_id).execute()
-                    
+                    # Preparar el nuevo cuadro sin borrar el existente.
+                    # El reemplazo se ejecuta atómicamente en PostgreSQL.
                     nuevas_actividades = []
                     
                     for _, estrategia in df_estrategias_oper.iterrows():
@@ -118,7 +120,11 @@ def render_operativizacion():
                             nuevas_actividades.append(nueva_act)
                     
                     if nuevas_actividades:
-                        supabase.table('operativizacion').insert(nuevas_actividades).execute()
+                        resultado = reemplazar_operativizacion_transaccional(
+                            empresa_id, nuevas_actividades
+                        )
+                        if resultado.get("actividades_guardadas") != len(nuevas_actividades):
+                            raise RuntimeError("La cantidad de actividades guardadas no coincide.")
                         st.success(f"✅ {len(nuevas_actividades)} actividades generadas de {len(df_estrategias_oper)} estrategias.")
                         st.rerun()
                 
@@ -222,18 +228,17 @@ def render_operativizacion():
                 df_completo['responsable'] = edited_df['Responsable'].values
                 df_completo['costo'] = edited_df['Costo ($)'].values
                 
-                # Eliminar datos anteriores
-                supabase.table('operativizacion').delete().eq('empresa_id', empresa_id).execute()
-                
-                # Insertar datos actualizados
+                # Reemplazar el cuadro completo en una sola transacción.
                 columnas_guardar = [
                     'empresa_id', 'estrategia_id', 'cuadrante', 'estrategia_nombre',
                     'plan_asignado', 'numero_actividad', 'descripcion_actividad',
                     'plazo', 'responsable', 'costo', 'importancia'
                 ]
-                
                 datos_guardar = df_completo[columnas_guardar].to_dict(orient='records')
-                supabase.table('operativizacion').insert(datos_guardar).execute()
+                for fila in datos_guardar:
+                    fila['numero_actividad'] = str(fila['numero_actividad'])
+                    fila['costo'] = float(fila['costo'] or 0)
+                reemplazar_operativizacion_transaccional(empresa_id, datos_guardar)
                 
                 st.success("✅ Cuadro de operativización guardado correctamente.")
                 st.rerun()
@@ -336,13 +341,7 @@ def render_operativizacion():
                     'utilidad_neta': utilidad_neta
                 }
                 
-                existente_pg = supabase.table('perdida_ganancia').select('id').eq('empresa_id', empresa_id).limit(1).execute()
-                if existente_pg.data:
-                    supabase.table('perdida_ganancia').update(datos_pg).eq('id', existente_pg.data[0]['id']).execute()
-                else:
-                    supabase.table('perdida_ganancia').insert(datos_pg).execute()
-                if get_datos_tabla('perdida_ganancia', empresa_id).empty:
-                    raise RuntimeError("Supabase no devolvió el registro después de guardarlo.")
+                guardar_estado_resultados(empresa_id, datos_pg)
                 st.success("✅ Estado de Pérdidas y Ganancias guardado y verificado en la nube.")
                 st.rerun()
             except Exception as e:
@@ -415,21 +414,17 @@ def render_operativizacion():
                 
                 df_proyeccion = pd.DataFrame(proyecciones)
                 
-                # Actualizar o insertar cada año sin borrar primero los datos guardados.
-                for _, row in df_proyeccion.iterrows():
-                    row_dict = {
-                        'empresa_id': empresa_id,
+                # Preparar las proyecciones; el guardado será atómico con el análisis.
+                filas_proyeccion = [
+                    {
                         'anio': int(row['anio']),
                         'ingresos_proyectados': float(row['ingresos_proyectados']),
                         'costos_proyectados': float(row['costos_proyectados']),
                         'utilidad_neta_proyectada': float(row['utilidad_neta_proyectada'])
                     }
-                    existente_anio = supabase.table('proyeccion_financiera').select('id').eq('empresa_id', empresa_id).eq('anio', int(row['anio'])).limit(1).execute()
-                    if existente_anio.data:
-                        supabase.table('proyeccion_financiera').update(row_dict).eq('id', existente_anio.data[0]['id']).execute()
-                    else:
-                        supabase.table('proyeccion_financiera').insert(row_dict).execute()
-                
+                    for _, row in df_proyeccion.iterrows()
+                ]
+
                 # Calcular Costo-Beneficio
                 vpn = sum([f / ((1 + tasa_descuento) ** (i+1)) for i, f in enumerate(flujos_futuros)])
                 
@@ -471,13 +466,9 @@ def render_operativizacion():
                     'tasa_descuento': float(tasa_descuento)
                 }
                 
-                existente_cb = supabase.table('analisis_costo_beneficio').select('id').eq('empresa_id', empresa_id).limit(1).execute()
-                if existente_cb.data:
-                    supabase.table('analisis_costo_beneficio').update(analisis_cb).eq('id', existente_cb.data[0]['id']).execute()
-                else:
-                    supabase.table('analisis_costo_beneficio').insert(analisis_cb).execute()
-                if get_datos_tabla('proyeccion_financiera', empresa_id).empty or get_datos_tabla('analisis_costo_beneficio', empresa_id).empty:
-                    raise RuntimeError("No se pudieron verificar los resultados financieros en Supabase.")
+                guardar_paquete_financiero(
+                    empresa_id, filas_proyeccion, analisis_cb
+                )
                 st.success("✅ Proyección y análisis Costo-Beneficio guardados y verificados.")
                 st.session_state['mostrar_resultados_cb'] = True
                 st.rerun()
