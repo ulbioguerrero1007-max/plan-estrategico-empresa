@@ -208,6 +208,11 @@ class TestAIAndAssistant(unittest.TestCase):
         self.assertIn('setTriggerValue("send",v)', dw.JS)
         self.assertIn('setStateValue("position",pos)', dw.JS)
         self.assertIn("suppressOrbClick", dw.JS)
+        self.assertIn("aria-expanded", dw.HTML)
+        self.assertIn("focus-visible", dw.CSS)
+        self.assertIn("prefers-reduced-motion", dw.CSS)
+        self.assertIn('e.key==="Escape"', dw.JS)
+        self.assertIn("messages.scrollTop=messages.scrollHeight", dw.JS)
         self.assertNotIn("supabase", dw.JS.lower())
         dw._DIRECTOR_COMPONENT = None
 
