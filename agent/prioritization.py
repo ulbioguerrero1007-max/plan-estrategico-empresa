@@ -3,6 +3,9 @@
 ETAPAS_ESTRATEGICAS = {
     "company_identity_incomplete": "Direccionamiento",
     "strategies_without_execution": "Ejecución",
+    "strategies_without_linked_execution": "Ejecución",
+    "strategies_without_cmi_link": "Medición y control",
+    "cmi_rows_without_kpi": "Medición y control",
     "activities_without_owner": "Ejecución",
     "activities_without_deadline": "Ejecución",
     "strategies_without_cmi": "Medición y control",
