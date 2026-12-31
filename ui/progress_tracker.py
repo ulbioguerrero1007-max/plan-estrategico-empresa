@@ -95,10 +95,10 @@ def cargar_plantilla_diagnostico_demo(empresa_id):
     ]
 
     foda_demo = [
-        {"empresa_id": empresa_id, "cuadrante": "FO", "factores": "Calidad del servicio + Demanda digital creciente", "impacto": 4},
-        {"empresa_id": empresa_id, "cuadrante": "FA", "factores": "Lealtad de clientes actuales + Entrada de nuevos competidores", "impacto": 3},
-        {"empresa_id": empresa_id, "cuadrante": "DO", "factores": "Procesos manuales lentos + Disponibilidad de herramientas cloud", "impacto": 4},
-        {"empresa_id": empresa_id, "cuadrante": "DA", "factores": "Dependencia de pocos canales + Presión de costos operativos", "impacto": 3},
+        {"empresa_id": empresa_id, "cuadrante": "FO", "factor_fila": "Calidad del servicio", "factor_columna": "Demanda digital creciente", "impacto": 4},
+        {"empresa_id": empresa_id, "cuadrante": "FA", "factor_fila": "Lealtad de clientes actuales", "factor_columna": "Entrada de nuevos competidores", "impacto": 3},
+        {"empresa_id": empresa_id, "cuadrante": "DO", "factor_fila": "Procesos manuales lentos", "factor_columna": "Disponibilidad de herramientas cloud", "impacto": 4},
+        {"empresa_id": empresa_id, "cuadrante": "DA", "factor_fila": "Dependencia de pocos canales", "factor_columna": "Presión de costos operativos", "impacto": 3},
     ]
 
     reemplazar_filas_seguro("matrices", empresa_id, pest_demo, tipo_matriz="PEST")
