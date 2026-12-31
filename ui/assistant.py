@@ -1,5 +1,6 @@
 """Lógica y orquestación del Director Virtual; la presentación vive en director_widget.py."""
 import hashlib
+import json
 
 import streamlit as st
 
@@ -140,6 +141,7 @@ def render_asistente_guia(
         pending_view = {
             "title": str(pending_action.get("titulo") or "Propuesta pendiente")[:160],
             "summary": str(pending_action.get("resumen") or "Revisa los detalles antes de aprobar.")[:500],
+            "details": json.dumps(pending_action.get("datos", {}), ensure_ascii=False, indent=2)[:3000],
         }
 
     component_key = "ep_director_floating_component"
@@ -149,6 +151,7 @@ def render_asistente_guia(
             "module": str(module),
             "progress": int(porcentaje or 0),
             "suggestion": suggestion_text,
+            "dismiss_id": first_recommendation.get("id") if first_recommendation else None,
             "messages": st.session_state[chat_key][-18:],
             "suggestions": [
                 {"label": str(label)[:45], "prompt": str(prompt)[:1000]}
@@ -176,6 +179,12 @@ def render_asistente_guia(
     if clear_event:
         st.session_state[chat_key] = [{"role": "assistant", "content": welcome}]
         st.session_state.pop(pending_key, None)
+        st.rerun()
+
+    dismiss_event = getattr(result, "dismiss", None)
+    if dismiss_event:
+        dismissed.add(str(dismiss_event))
+        st.session_state[dismissed_key] = sorted(dismissed)
         st.rerun()
 
     reject_event = getattr(result, "reject", None)
