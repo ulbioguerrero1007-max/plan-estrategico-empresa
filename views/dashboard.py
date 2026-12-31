@@ -57,7 +57,7 @@ def render_dashboard():
     puede_editar = ctx["puede_editar"]
     permiso_actual = ctx["permiso_actual"]
 
-    render_page_header("Dashboard ejecutivo", "Visualiza indicadores, resultados y coherencia del plan con filtros y gráficos interactivos.", "INTELIGENCIA DE NEGOCIOS")")
+    render_page_header("Dashboard ejecutivo", "Visualiza indicadores, resultados y coherencia del plan con filtros y gráficos interactivos.", "INTELIGENCIA DE NEGOCIOS")
     
     # ============================================================
     # 1. CARGA DE TODOS LOS DATOS DISPONIBLES
