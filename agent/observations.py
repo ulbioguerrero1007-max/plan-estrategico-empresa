@@ -26,6 +26,35 @@ def _has_value(row, keys):
     return False
 
 
+
+def _normalizar_referencia(value):
+    """Normaliza nombres para comparar relaciones sin alterar los datos guardados."""
+    import re
+    import unicodedata
+    texto = unicodedata.normalize("NFKD", str(value or ""))
+    texto = "".join(char for char in texto if not unicodedata.combining(char))
+    return re.sub(r"\s+", " ", texto).strip().casefold()
+
+
+def _muestra_completa(context, table_name):
+    table = _table(context, table_name)
+    rows = _sample(context, table_name)
+    return bool(rows) and not table.get("muestra_limitada") and len(rows) >= _count(context, table_name)
+
+
+def _cmi_rows(context):
+    """Lee el CMI serializado en empresas. No presupone una tabla independiente."""
+    import csv
+    import io
+    raw = (context.get("datos_empresa") or {}).get("analisis_cmi")
+    if not isinstance(raw, str) or "|" not in raw:
+        return []
+    try:
+        return list(csv.DictReader(io.StringIO(raw), delimiter="|"))
+    except (csv.Error, TypeError, ValueError):
+        return []
+
+
 def detectar_observaciones(context):
     """Devuelve hechos comprobables; no interpreta datos ausentes como errores."""
     context = context or {}
@@ -133,6 +162,51 @@ def detectar_observaciones(context):
                 )
 
     if page in ("centro", "operativizacion"):
+    # Comparaciones cruzadas: solo con muestras completas para evitar falsos positivos.
+    if page in ("centro", "estrategia", "planes", "operativizacion"):
+        strategy_rows = _sample(context, "estrategias_generadas")
+        operation_rows = _sample(context, "operativizacion")
+        if _muestra_completa(context, "estrategias_generadas") and _muestra_completa(context, "operativizacion"):
+            strategy_ids = {str(row.get("id")).strip() for row in strategy_rows if isinstance(row, dict) and row.get("id") not in (None, "")}
+            linked_ids = {str(row.get("estrategia_id")).strip() for row in operation_rows if isinstance(row, dict) and row.get("estrategia_id") not in (None, "")}
+            if strategy_ids and linked_ids:
+                missing_links = strategy_ids - linked_ids
+                if missing_links:
+                    add(
+                        "strategies_without_linked_execution",
+                        "Vincular estrategias con su ejecución",
+                        f"{len(missing_links)} de {len(strategy_ids)} estrategias no tienen actividades vinculadas mediante estrategia_id.",
+                        "alta", 5, 4, "Estrategia y ejecución",
+                        "Comparación completa de estrategias_generadas.id con operativizacion.estrategia_id.",
+                    )
+
+    if page in ("centro", "cmi", "semaforizacion", "estrategia"):
+        strategy_rows = _sample(context, "estrategias_generadas")
+        cmi_rows = _cmi_rows(context)
+        if _muestra_completa(context, "estrategias_generadas") and cmi_rows:
+            strategy_names = {_normalizar_referencia(row.get("estrategia")) for row in strategy_rows if isinstance(row, dict) and _normalizar_referencia(row.get("estrategia"))}
+            cmi_names = {_normalizar_referencia(row.get("Estrategia")) for row in cmi_rows if isinstance(row, dict) and _normalizar_referencia(row.get("Estrategia"))}
+            if strategy_names and cmi_names:
+                not_measured = strategy_names - cmi_names
+                if not_measured:
+                    add(
+                        "strategies_without_cmi_link",
+                        "Alinear estrategias con el CMI",
+                        f"{len(not_measured)} de {len(strategy_names)} estrategias no aparecen vinculadas por nombre en el CMI guardado.",
+                        "alta", 4, 3, "Estrategia y medición",
+                        "Comparación de estrategias_generadas.estrategia con analisis_cmi.Estrategia; coincidencia exacta tras normalizar texto.",
+                    )
+        if cmi_rows and all("KPIs" in row for row in cmi_rows):
+            missing_kpis = sum(1 for row in cmi_rows if not str(row.get("KPIs") or "").strip())
+            if missing_kpis:
+                add(
+                    "cmi_rows_without_kpi",
+                    "Completar indicadores del CMI",
+                    f"{missing_kpis} de {len(cmi_rows)} filas del CMI no tienen un KPI definido.",
+                    "media", 4, 3, "CMI e Indicadores",
+                    "Campo KPIs presente en las filas del CMI guardado.",
+                )
+
         budget = _table(context, "operativizacion")
         pg = _table(context, "perdida_ganancia")
         cb = _table(context, "analisis_costo_beneficio")
