@@ -100,6 +100,70 @@ def get_datos_tabla(tabla, empresa_id, tipo_matriz_filter=None, strict=False):
         st.error(f"Error al cargar datos de la tabla {tabla}: {e}")
         return pd.DataFrame()
 
+
+def registrar_historial_director(empresa_id, usuario_id, hallazgos):
+    """Sincroniza hallazgos sin sobrescribir su estado de seguimiento."""
+    if not (supabase and empresa_id and usuario_id):
+        return 0
+    import hashlib
+    import json
+    from datetime import datetime, timezone
+    filas = []
+    for item in hallazgos or []:
+        if not isinstance(item, dict):
+            continue
+        hallazgo_id = str(item.get("id") or "").strip()
+        if not hallazgo_id:
+            continue
+        titulo = str(item.get("titulo") or "Hallazgo del plan").strip()[:180]
+        evidencia = str(item.get("evidencia") or "").strip()[:1200]
+        huella = hashlib.sha256(json.dumps([hallazgo_id, titulo, evidencia], ensure_ascii=False).encode("utf-8")).hexdigest()
+        filas.append({
+            "empresa_id": str(empresa_id), "usuario_id": str(usuario_id),
+            "huella": huella, "hallazgo_id": hallazgo_id, "titulo": titulo,
+            "detalle": str(item.get("detalle") or "")[:1200],
+            "evidencia": evidencia, "recomendacion": str(item.get("recomendacion") or "")[:1200],
+            "modulo": str(item.get("modulo") or "")[:100],
+            "severidad": str(item.get("severidad") or "media")[:20],
+            "confianza": str(item.get("confianza_evidencia") or "baja")[:20],
+            "ultima_deteccion": datetime.now(timezone.utc).isoformat(),
+        })
+    if not filas:
+        return 0
+    supabase.table("director_historial").upsert(filas, on_conflict="empresa_id,usuario_id,huella").execute()
+    return len(filas)
+
+
+def obtener_historial_director(empresa_id, usuario_id, limite=30):
+    """Devuelve el historial privado del usuario en la empresa activa."""
+    if not (supabase and empresa_id and usuario_id):
+        return []
+    respuesta = (
+        supabase.table("director_historial").select(
+            "id,hallazgo_id,titulo,detalle,evidencia,recomendacion,modulo,severidad,confianza,estado,primera_deteccion,ultima_deteccion"
+        ).eq("empresa_id", str(empresa_id)).eq("usuario_id", str(usuario_id))
+        .order("ultima_deteccion", desc=True).limit(max(1, min(int(limite), 100))).execute()
+    )
+    return respuesta.data or []
+
+
+def actualizar_estado_historial_director(empresa_id, usuario_id, registro_id, estado):
+    """Actualiza estados permitidos y confirma el cambio persistido."""
+    if estado not in {"pendiente", "en_revision", "atendida", "descartada"}:
+        raise ValueError("Estado de seguimiento no permitido.")
+    if not (supabase and empresa_id and usuario_id and registro_id):
+        raise RuntimeError("No hay contexto suficiente para actualizar el historial.")
+    respuesta = (
+        supabase.table("director_historial").update({"estado": estado})
+        .eq("id", str(registro_id)).eq("empresa_id", str(empresa_id))
+        .eq("usuario_id", str(usuario_id)).select("id,estado").execute()
+    )
+    filas = respuesta.data or []
+    if len(filas) != 1 or filas[0].get("estado") != estado:
+        raise RuntimeError("Supabase no confirmó la actualización del seguimiento.")
+    return filas[0]
+
+
 def guardar_analisis_db(empresa_id, tipo_analisis, contenido):
     if not (supabase and empresa_id):
         st.error("No se pudo guardar: falta la conexión o la empresa activa.")
