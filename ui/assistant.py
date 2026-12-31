@@ -174,6 +174,17 @@ def render_asistente_guia(
             findings = priorizar_observaciones(detectar_observaciones(screen_context), limite=20, page_key=page_key)
             registrar_historial_director(empresa_id, authenticated_user_id, generar_recomendaciones(findings, limite=20))
             history = obtener_historial_director(empresa_id, authenticated_user_id, limite=30)
+            screen_context = dict(screen_context)
+            screen_context["historial_seguimiento"] = [
+                {
+                    "titulo": item.get("titulo"),
+                    "estado": item.get("estado"),
+                    "modulo": item.get("modulo"),
+                    "evidencia": item.get("evidencia"),
+                    "recomendacion": item.get("recomendacion"),
+                }
+                for item in history[:12]
+            ]
         except Exception as exc:
             history_error = str(exc)
     welcome = (
@@ -302,11 +313,11 @@ def render_asistente_guia(
                         groups.setdefault(entry.get("estado", "pendiente"), []).append(entry)
                     lines = ["SEGUIMIENTO DEL DIRECTOR VIRTUAL"]
                     for state, label in (("pendiente", "Pendientes"), ("en_revision", "En revisión"), ("atendida", "Atendidas"), ("descartada", "Descartadas")):
-                        lines.append(f"\\n{label}: {len(groups.get(state, []))}")
+                        lines.append(f"\n{label}: {len(groups.get(state, []))}")
                         for entry in groups.get(state, [])[:8]:
                             lines.append(f"- Código {entry.get('id')}: {entry.get('titulo')} · {entry.get('modulo') or 'Plan'}")
-                    lines.append("\\nPara cambiar un estado, escribe: estado [código] atendida, estado [código] en_revision o estado [código] descartada.")
-                    answer = "\\n".join(lines)
+                    lines.append("\nPara cambiar un estado, escribe: estado [código] atendida, estado [código] en_revision o estado [código] descartada.")
+                    answer = "\n".join(lines)
                 st.session_state[chat_key].append({"role": "assistant", "content": answer})
                 st.session_state[chat_key] = st.session_state[chat_key][-30:]
                 st.session_state[open_key] = True
