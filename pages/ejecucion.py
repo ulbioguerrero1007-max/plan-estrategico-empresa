@@ -1,5 +1,7 @@
 """Espacio de trabajo de ejecución y seguimiento."""
 
+import streamlit as st
+
 from ui.theme import render_workspace_navigation
 
 from views.operativizacion import render_operativizacion
