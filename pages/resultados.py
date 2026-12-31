@@ -1,5 +1,7 @@
 """Espacio de análisis de resultados y entregables."""
 
+import streamlit as st
+
 from ui.theme import render_workspace_navigation
 
 from views.dashboard import render_dashboard
