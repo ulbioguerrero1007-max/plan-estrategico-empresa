@@ -10,6 +10,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 import matplotlib.pyplot as plt
 import streamlit as st
+
+from ui.theme import render_page_header
 from plotly.subplots import make_subplots
 
 from exports.pdf_export import generar_pdf_completo_mejorado
@@ -55,7 +57,7 @@ def render_diagnostico():
     puede_editar = ctx["puede_editar"]
     permiso_actual = ctx["permiso_actual"]
 
-    st.header("Diagnóstico Situacional (Análisis de Matrices)")
+    render_page_header("Diagnóstico situacional", "Evalúa el entorno y la posición interna de la empresa mediante matrices y evidencia.", "ANÁLISIS EMPRESARIAL")
 
     if puede_editar:
         df_pest_chk = get_datos_tabla('matrices', empresa_id, 'PEST')
