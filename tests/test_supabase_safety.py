@@ -81,6 +81,17 @@ class TestSupabaseSafety(unittest.TestCase):
             ss.eliminar_empresa_segura(42)
         self.assertEqual(deleted_tables, [])
 
+    def test_eliminar_empresa_segura_no_informa_exito_sin_confirmacion(self):
+        class FakeClient:
+            def rpc(self, *args):
+                return types.SimpleNamespace(
+                    execute=lambda: types.SimpleNamespace(data={"eliminada": False})
+                )
+
+        ss.supabase = FakeClient()
+        with self.assertRaisesRegex(RuntimeError, "No se pudo confirmar"):
+            ss.eliminar_empresa_segura("empresa-1")
+
     def test_eliminar_empresa_segura_usa_rpc_transaccional(self):
         llamadas = []
 
@@ -88,7 +99,7 @@ class TestSupabaseSafety(unittest.TestCase):
             def rpc(self, nombre, parametros):
                 llamadas.append((nombre, parametros))
                 return types.SimpleNamespace(
-                    execute=lambda: types.SimpleNamespace(data=None)
+                    execute=lambda: types.SimpleNamespace(data={"eliminada": True})
                 )
 
         ss.supabase = FakeClient()
