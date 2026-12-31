@@ -17,7 +17,7 @@ HTML = """
     <details class="ep-director-memory" id="ep-director-memory">
       <summary id="ep-director-memory-summary">Continuidad de trabajo · sesión</summary>
       <div class="ep-director-memory-list" id="ep-director-memory-list"></div>
-      <p>Registra con: <code>guardar objetivo: …</code>, <code>guardar decisión: …</code> o <code>guardar pendiente: …</code>. Para cerrar uno: <code>cerrar memoria: ID</code>.</p>
+      <p>Registra con: <code>guardar objetivo: …</code>, <code>guardar decisión: …</code> o <code>guardar pendiente: …</code>. Para cerrar uno: <code>cerrar memoria: ID</code>; para borrar todo: <code>limpiar memoria</code>.</p>
     </details>
     <div class="ep-director-messages" id="ep-director-messages" role="log" aria-live="polite"></div>
     <div class="ep-director-suggestions" id="ep-director-suggestions"></div>
