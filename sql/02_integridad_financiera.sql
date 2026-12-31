@@ -19,6 +19,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_proyeccion_empresa_anio
 CREATE UNIQUE INDEX IF NOT EXISTS uq_operativizacion_empresa_estrategia_actividad
   ON public.operativizacion (empresa_id, estrategia_id, numero_actividad);
 
+ALTER TABLE public.analisis_costo_beneficio
+  ADD COLUMN IF NOT EXISTS tasa_impuesto numeric NOT NULL DEFAULT 0;
+
 -- Guarda todas las proyecciones y su análisis C-B en una sola transacción.
 -- SECURITY INVOKER conserva RLS; el permiso se valida con el helper privado.
 CREATE OR REPLACE FUNCTION public.guardar_paquete_financiero(
@@ -74,13 +77,13 @@ BEGIN
     empresa_id, inversion_total, vpn_total,
     relacion_costo_beneficio_dolares, payback_periodo_anios,
     unidades_proyectadas, beneficio_por_unidad, costo_por_unidad,
-    relacion_cb_unidades, tasa_descuento
+    relacion_cb_unidades, tasa_descuento, tasa_impuesto
   )
   SELECT
     p_empresa_id, x.inversion_total, x.vpn_total,
     x.relacion_costo_beneficio_dolares, x.payback_periodo_anios,
     x.unidades_proyectadas, x.beneficio_por_unidad, x.costo_por_unidad,
-    x.relacion_cb_unidades, x.tasa_descuento
+    x.relacion_cb_unidades, x.tasa_descuento, x.tasa_impuesto
   FROM jsonb_to_record(p_analisis) AS x(
     inversion_total numeric,
     vpn_total numeric,
@@ -90,7 +93,8 @@ BEGIN
     beneficio_por_unidad numeric,
     costo_por_unidad numeric,
     relacion_cb_unidades numeric,
-    tasa_descuento numeric
+    tasa_descuento numeric,
+    tasa_impuesto numeric
   )
   ON CONFLICT (empresa_id)
   DO UPDATE SET
@@ -102,7 +106,8 @@ BEGIN
     beneficio_por_unidad = EXCLUDED.beneficio_por_unidad,
     costo_por_unidad = EXCLUDED.costo_por_unidad,
     relacion_cb_unidades = EXCLUDED.relacion_cb_unidades,
-    tasa_descuento = EXCLUDED.tasa_descuento;
+    tasa_descuento = EXCLUDED.tasa_descuento,
+    tasa_impuesto = EXCLUDED.tasa_impuesto;
 
   GET DIAGNOSTICS v_analisis = ROW_COUNT;
 
