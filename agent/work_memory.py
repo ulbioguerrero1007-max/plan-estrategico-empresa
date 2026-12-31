@@ -83,7 +83,7 @@ def procesar_comando_memoria(query, memoria):
                 lines.append(f"  Actividad vinculada: {activity}")
             if item.get("estado_seguimiento") == "cierre_declarado":
                 lines.append("  Cierre declarado; no verificado automáticamente.")
-        return "\\n".join(lines), items
+        return "\n".join(lines), items
 
     link = re.match(r"^vincular memoria: ([A-Z0-9]{6}) a actividad: (.+)$", text, flags=re.IGNORECASE | re.DOTALL)
     if link:
