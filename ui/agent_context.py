@@ -3,12 +3,12 @@ import math
 from services.supabase_service import get_datos_tabla
 
 PAGE_TABLES = {
-    "centro": ["estrategias_generadas", "foda_cruzado", "operativizacion", "perdida_ganancia", "proyeccion_financiera"],
+    "centro": ["estrategias_generadas", "foda_cruzado", "operativizacion", "perdida_ganancia", "proyeccion_financiera", "analisis_costo_beneficio"],
     "introduccion": [],
     "diagnostico": ["matrices", "foda_cruzado", "matriz_marketing"],
-    "estrategia": ["estrategias_generadas", "foda_cruzado"],
-    "planes": ["foda_cruzado", "estrategias_generadas", "matrices"],
-    "cmi": ["estrategias_generadas"],
+    "estrategia": ["estrategias_generadas", "foda_cruzado", "operativizacion"],
+    "planes": ["foda_cruzado", "estrategias_generadas", "matrices", "operativizacion"],
+    "cmi": ["estrategias_generadas", "operativizacion"],
     "semaforizacion": ["estrategias_generadas", "foda_cruzado", "matrices"],
     "operativizacion": ["operativizacion", "perdida_ganancia", "proyeccion_financiera", "analisis_costo_beneficio"],
     "dashboard": ["estrategias_generadas", "foda_cruzado", "matrices", "operativizacion", "perdida_ganancia", "proyeccion_financiera"],
@@ -60,6 +60,7 @@ def build_live_data_snapshot(empresa_id, page_key):
 
 
 PAGE_COMPANY_FIELDS = {
+    "centro": ("analisis_cmi",),
     "planes": ("analisis_operativo",),
     "cmi": ("analisis_cmi",),
     "semaforizacion": ("analisis_cmi", "analisis_semaforizacion"),
