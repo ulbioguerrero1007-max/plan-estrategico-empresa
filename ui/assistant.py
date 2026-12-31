@@ -183,7 +183,7 @@ def render_asistente_guia(
         try:
             df_operational = get_datos_tabla("operativizacion", empresa_id, strict=True)
             operational_rows = df_operational.to_dict(orient="records") if df_operational is not None else []
-            operational_data_available = True
+            operational_data_available = df_operational is not None
         except Exception:
             operational_data_available = False
     memory_evidence = evaluar_evidencia_operativa(
@@ -231,6 +231,13 @@ def render_asistente_guia(
     recommendations = _filtrar_recomendaciones_atendidas(recommendations, history)
     recommendations = enriquecer_recomendaciones(recommendations, history)
     first_recommendation = recommendations[0] if recommendations else None
+    # El diagnóstico general también necesita un identificador estable para poder
+    # descartar su aviso cuando no existe una recomendación concreta.
+    dismiss_id = (
+        str(first_recommendation.get("id"))
+        if first_recommendation
+        else f"estado-modulo:{page_key}"
+    )
     if first_recommendation:
         recommendation_title = str(first_recommendation.get("titulo") or "Prioridad detectada").strip()
         recommendation_action = str(
@@ -280,7 +287,7 @@ def render_asistente_guia(
             "suggestion": suggestion_text,
             "priority_label": priority_label,
             "diagnosis_status": str(diagnosis.get("estado") or "Estado no disponible"),
-            "dismiss_id": first_recommendation.get("id") if first_recommendation else None,
+            "dismiss_id": dismiss_id,
             "messages": st.session_state[chat_key][-18:],
             "work_memory": st.session_state[memory_key][-8:],
             "memory_links": memory_links,
@@ -317,6 +324,7 @@ def render_asistente_guia(
     if dismiss_event:
         dismissed.add(str(dismiss_event))
         st.session_state[dismissed_key] = sorted(dismissed)
+        st.session_state[_scope_key(user_id, empresa_id, page_key, "toast_hidden")] = True
         st.rerun()
 
     reject_event = getattr(result, "reject", None)
@@ -345,9 +353,20 @@ def render_asistente_guia(
                 })
         st.rerun()
 
-    query = getattr(result, "send", None)
+    send_event = getattr(result, "send", None)
+    request_id = None
+    query = send_event
+    if isinstance(send_event, dict):
+        request_id = str(send_event.get("request_id") or "")
+        query = send_event.get("prompt")
     if isinstance(query, str) and query.strip():
         query = query.strip()[:3000]
+        # Evita procesar dos veces el mismo evento si Streamlit repite un rerun.
+        last_request_key = _scope_key(user_id, empresa_id, page_key, "last_request")
+        if request_id and st.session_state.get(last_request_key) == request_id:
+            return
+        if request_id:
+            st.session_state[last_request_key] = request_id
         st.session_state[chat_key].append({"role": "user", "content": query})
         memory_answer, updated_memory = procesar_comando_memoria(
             query, st.session_state[memory_key], memory_evidence
