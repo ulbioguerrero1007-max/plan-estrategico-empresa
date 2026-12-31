@@ -105,7 +105,7 @@ def render_dashboard():
                         go.Bar(
                             x=["Ingresos", "Utilidad Neta", "Presupuesto Plan"],
                             y=[ing, util, pres],
-                            marker_color=["#1e3a5f", "#059669", "#c9a227"],
+                            marker_color=["#102B35", "#176B68", "#D9A441"],
                             text=[f"${ing:,.0f}", f"${util:,.0f}", f"${pres:,.0f}"],
                             textposition="auto",
                         )
@@ -371,8 +371,8 @@ def render_dashboard():
             try:
                 foda_pivot = datos['foda'].groupby('cuadrante')['impacto'].sum().reset_index()
                 
-                colores_foda = {'FO': '#2ecc71', 'FA': '#e74c3c', 'DO': '#3498db', 'DA': '#f39c12'}
-                colores_barras = [colores_foda.get(c, '#95a5a6') for c in foda_pivot['cuadrante']]
+                colores_foda = {'FO': '#16A394', 'FA': '#D97757', 'DO': '#176B68', 'DA': '#D9A441'}
+                colores_barras = [colores_foda.get(c, '#829492') for c in foda_pivot['cuadrante']]
                 
                 fig_foda = go.Figure(data=go.Bar(
                     x=foda_pivot['cuadrante'],
@@ -510,7 +510,7 @@ def render_dashboard():
                     y=datos['proyeccion']['ingresos_proyectados'],
                     mode='lines+markers',
                     name='Ingresos',
-                    line=dict(color='#2ecc71', width=3)
+                    line=dict(color='#16A394', width=3)
                 ))
                 
                 fig_proy.add_trace(go.Scatter(
@@ -518,7 +518,7 @@ def render_dashboard():
                     y=datos['proyeccion']['costos_proyectados'],
                     mode='lines+markers',
                     name='Costos',
-                    line=dict(color='#e74c3c', width=3)
+                    line=dict(color='#D97757', width=3)
                 ))
                 
                 fig_proy.add_trace(go.Scatter(
@@ -526,7 +526,7 @@ def render_dashboard():
                     y=datos['proyeccion']['utilidad_neta_proyectada'],
                     mode='lines+markers',
                     name='Utilidad Neta',
-                    line=dict(color='#3498db', width=4)
+                    line=dict(color='#176B68', width=4)
                 ))
                 
                 fig_proy.update_layout(
