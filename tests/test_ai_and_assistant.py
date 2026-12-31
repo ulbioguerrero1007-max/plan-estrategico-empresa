@@ -39,20 +39,33 @@ class TestAIAndAssistant(unittest.TestCase):
         class FakeTable:
             def __init__(self, name):
                 self.name = name
+                self.payload = {}
 
             def update(self, payload):
+                self.payload = payload
                 ops.append(("update", self.name, payload))
                 return self
 
             def insert(self, payload):
+                self.payload = payload
                 ops.append(("insert", self.name, payload))
                 return self
 
             def eq(self, *a):
                 return self
 
+            def select(self, *a):
+                return self
+
+            def single(self):
+                return self
+
             def execute(self):
-                return types.SimpleNamespace(data=[])
+                if self.name == "empresas":
+                    data = {"id": 1, **self.payload}
+                else:
+                    data = dict(self.payload)
+                return types.SimpleNamespace(data=data)
 
         ua.supabase = types.SimpleNamespace(table=lambda n: FakeTable(n))
 
