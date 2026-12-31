@@ -77,7 +77,7 @@ class TestSupabaseSafety(unittest.TestCase):
                 return FakeDelQuery()
 
         ss.supabase = FakeClient()
-        with self.assertRaisesRegex(RuntimeError, "No se pudo ejecutar"):
+        with self.assertRaisesRegex(RuntimeError, "No se pudo confirmar"):
             ss.eliminar_empresa_segura(42)
         self.assertEqual(deleted_tables, [])
 
@@ -106,7 +106,7 @@ class TestSupabaseSafety(unittest.TestCase):
         self.assertTrue(ss.eliminar_empresa_segura(42))
         self.assertEqual(
             llamadas,
-            [("eliminar_empresa_completa", {"p_empresa_id": 42})],
+            [("eliminar_empresa_completa", {"p_empresa_id": "42"})],
         )
 
 
