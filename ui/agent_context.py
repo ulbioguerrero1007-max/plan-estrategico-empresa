@@ -21,7 +21,7 @@ def build_live_data_snapshot(empresa_id, page_key):
     snapshot = {}
     for table in PAGE_TABLES.get(page_key, []):
         try:
-            df = get_datos_tabla(table, empresa_id)
+            df = get_datos_tabla(table, empresa_id, strict=True)
             if df is None or df.empty:
                 snapshot[table] = {"registros": 0, "columnas": [], "muestra": []}
                 continue
