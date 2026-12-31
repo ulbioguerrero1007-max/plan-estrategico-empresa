@@ -45,6 +45,7 @@ from ui.context import get_active_context
 from ui.progress_tracker import cargar_plantilla_diagnostico_demo
 from utils.charts import generar_grafico_foda_radar_peso
 from utils.foda_utils import analizar_foda, analizar_foda_peso
+from services.finance_calculations import generar_proyecciones, calcular_indicadores
 
 
 def render_operativizacion():
@@ -368,7 +369,14 @@ def render_operativizacion():
     
     if not df_pg.empty and not df_oper.empty:
         datos_base = df_pg.iloc[0]
-        
+        utilidad_antes_impuestos_base = float(datos_base.get("utilidad_antes_impuestos") or 0)
+        impuestos_base = float(datos_base.get("impuestos") or 0)
+        tasa_efectiva_base = (
+            impuestos_base / utilidad_antes_impuestos_base
+            if utilidad_antes_impuestos_base > 0 else 0
+        )
+        tasa_impuesto_default = int(round(min(max(tasa_efectiva_base, 0), 0.5) * 100))
+
         with st.form("form_proyeccion"):
             st.write("**Parámetros de Proyección:**")
             
@@ -382,90 +390,53 @@ def render_operativizacion():
             with col3:
                 inversion_total = st.number_input("Inversión Total Requerida ($)", min_value=0.0, value=float(total_costo), key="proj_inv")
                 tasa_descuento = st.slider("Tasa de Descuento Anual (%)", 0, 30, 10, key="proj_tasa") / 100
-            
+
+            col4, col5 = st.columns(2)
+            with col4:
+                crecimiento_gastos = st.slider(
+                    "Crecimiento anual de gastos operativos (%)", -50, 100, 0,
+                    key="proj_crec_gastos"
+                ) / 100
+            with col5:
+                tasa_impuesto = st.slider(
+                    "Tasa de impuesto sobre utilidad antes de impuestos (%)",
+                    0, 50, tasa_impuesto_default, key="proj_tasa_impuesto"
+                ) / 100
+
+            if utilidad_antes_impuestos_base > 0:
+                st.caption(
+                    f"Referencia: tasa efectiva calculada desde el P&G: "
+                    f"{tasa_efectiva_base * 100:.1f}%. Puedes ajustarla para el escenario."
+                )
+            else:
+                st.caption(
+                    "No hay utilidad antes de impuestos positiva para estimar una tasa base. "
+                    "Define el porcentaje aplicable a tu escenario."
+                )
+
             submitted_proj = st.form_submit_button("🚀 Calcular Proyección y Costo-Beneficio", disabled=not puede_editar)
         
         # El procesamiento va FUERA del with st.form()
         if submitted_proj:
             try:
                 anios = int(periodos_proyeccion.split()[0])
-                
-                proyecciones = []
-                ingreso_actual = datos_base['ingresos_ventas']
-                costo_actual = datos_base['costos_ventas']
-                
-                flujos_futuros = []
-                
-                for anio_num in range(1, anios + 1):
-                    ingreso_proy = ingreso_actual * ((1 + crecimiento_ventas) ** anio_num)
-                    costo_proy = costo_actual * ((1 - reduccion_costos) ** anio_num) * ((1 + crecimiento_ventas) ** anio_num)
-                    utilidad_bruta_proy = ingreso_proy - costo_proy
-                    gastos_proy = (datos_base['gastos_operativos'] + datos_base['gastos_administrativos'] + datos_base['gastos_ventas']) * ((1 + crecimiento_ventas * 0.5) ** anio_num)
-                    utilidad_neta_proy = utilidad_bruta_proy - gastos_proy - (utilidad_bruta_proy * 0.25)
-                    
-                    flujos_futuros.append(utilidad_neta_proy)
-                    
-                    proyecciones.append({
-                        'anio': anio_num,
-                        'ingresos_proyectados': ingreso_proy,
-                        'costos_proyectados': costo_proy,
-                        'utilidad_neta_proyectada': utilidad_neta_proy
-                    })
-                
-                df_proyeccion = pd.DataFrame(proyecciones)
-                
-                # Preparar las proyecciones; el guardado será atómico con el análisis.
-                filas_proyeccion = [
-                    {
-                        'anio': int(row['anio']),
-                        'ingresos_proyectados': float(row['ingresos_proyectados']),
-                        'costos_proyectados': float(row['costos_proyectados']),
-                        'utilidad_neta_proyectada': float(row['utilidad_neta_proyectada'])
-                    }
-                    for _, row in df_proyeccion.iterrows()
-                ]
+                filas_proyeccion = generar_proyecciones(
+                    datos_base=datos_base,
+                    crecimiento_ventas=crecimiento_ventas,
+                    reduccion_costos=reduccion_costos,
+                    crecimiento_gastos=crecimiento_gastos,
+                    periodos=anios,
+                    tasa_impuesto=tasa_impuesto,
+                )
+                indicadores = calcular_indicadores(
+                    inversion_inicial=inversion_total,
+                    proyecciones=filas_proyeccion,
+                    tasa_descuento=tasa_descuento,
+                    unidades_proyectadas=unidades_proyectadas,
+                    tasa_impuesto=tasa_impuesto,
+                )
+                analisis_cb = {"empresa_id": empresa_id, **indicadores}
 
-                # Calcular Costo-Beneficio
-                vpn = sum([f / ((1 + tasa_descuento) ** (i+1)) for i, f in enumerate(flujos_futuros)])
-                
-                if inversion_total > 0:
-                    relacion_cb_dolares = vpn / inversion_total
-                else:
-                    relacion_cb_dolares = float('inf') if vpn > 0 else 0
-                
-                flujo_acumulado = 0
-                payback_anios = None
-                for i, flujo in enumerate(flujos_futuros):
-                    flujo_acumulado += flujo
-                    if flujo_acumulado >= inversion_total:
-                        exceso = flujo_acumulado - inversion_total
-                        fraccion_anio = 1 - (exceso / flujo) if flujo > 0 else 0
-                        payback_anios = i + fraccion_anio
-                        break
-                
-                if unidades_proyectadas > 0 and inversion_total > 0:
-                    beneficio_por_unidad = vpn / unidades_proyectadas
-                    costo_por_unidad = inversion_total / unidades_proyectadas
-                    relacion_cb_unidades = beneficio_por_unidad / costo_por_unidad if costo_por_unidad > 0 else 0
-                else:
-                    beneficio_por_unidad = 0
-                    costo_por_unidad = 0
-                    relacion_cb_unidades = 0
-                
-                # Guardar análisis CB
-                analisis_cb = {
-                    'empresa_id': empresa_id,
-                    'inversion_total': float(inversion_total),
-                    'vpn_total': float(vpn),
-                    'relacion_costo_beneficio_dolares': float(relacion_cb_dolares),
-                    'payback_periodo_anios': float(payback_anios) if payback_anios else None,
-                    'unidades_proyectadas': int(unidades_proyectadas),
-                    'beneficio_por_unidad': float(beneficio_por_unidad),
-                    'costo_por_unidad': float(costo_por_unidad),
-                    'relacion_cb_unidades': float(relacion_cb_unidades),
-                    'tasa_descuento': float(tasa_descuento)
-                }
-                
                 guardar_paquete_financiero(
                     empresa_id, filas_proyeccion, analisis_cb
                 )
@@ -491,10 +462,15 @@ def render_operativizacion():
                 'anio': 'Año',
                 'ingresos_proyectados': 'Ingresos Proyectados',
                 'costos_proyectados': 'Costos Proyectados',
-                'utilidad_neta_proyectada': 'Utilidad Neta Proyectada'
+                'utilidad_neta_proyectada': 'Utilidad Neta Estimada'
             })
             
             st.write("**Proyección Financiera:**")
+            st.caption(
+                "La utilidad neta proyectada se utiliza como aproximación del flujo para el payback. "
+                "No sustituye un flujo de caja libre: no incorpora depreciación, CAPEX periódico "
+                "ni variaciones de capital de trabajo."
+            )
             st.dataframe(df_proy_display, use_container_width=True, hide_index=True)
             
             fig = go.Figure()
@@ -503,7 +479,7 @@ def render_operativizacion():
             fig.add_trace(go.Scatter(x=df_proy['anio'], y=df_proy['costos_proyectados'], 
                                    mode='lines+markers', name='Costos', line=dict(color='red')))
             fig.add_trace(go.Scatter(x=df_proy['anio'], y=df_proy['utilidad_neta_proyectada'], 
-                                   mode='lines+markers', name='Utilidad Neta', line=dict(color='blue')))
+                                   mode='lines+markers', name='Utilidad Neta Estimada', line=dict(color='blue')))
             fig.update_layout(title="Proyección Financiera", xaxis_title="Año", yaxis_title="Monto ($)")
             st.plotly_chart(fig, use_container_width=True)
             
@@ -513,67 +489,79 @@ def render_operativizacion():
             
             with col1:
                 st.markdown("### 💵 En DÓLARES")
-                st.metric("Relación C-B", f"{float(datos_cb['relacion_costo_beneficio_dolares']):.2f}")
-                st.write(f"**Inversión:** ${float(datos_cb['inversion_total']):,.2f}")
-                st.write(f"**VPN Total:** ${float(datos_cb['vpn_total']):,.2f}")
-                if datos_cb['relacion_costo_beneficio_dolares'] >= 1:
-                    st.success(f"✅ Por cada $1 invertido, se recuperan ${float(datos_cb['relacion_costo_beneficio_dolares']):.2f}")
+                ratio_cb = datos_cb.get('relacion_costo_beneficio_dolares')
+                st.metric("Relación Beneficio/Costo", "No aplica" if ratio_cb is None else f"{float(ratio_cb):.2f}")
+                st.write(f"**Inversión inicial:** ${float(datos_cb['inversion_total']):,.2f}")
+                st.write(f"**VPN (incluye inversión inicial):** ${float(datos_cb['vpn_total']):,.2f}")
+                if ratio_cb is None:
+                    st.info("No se puede calcular la relación B/C porque el valor presente de los costos es cero.")
+                elif ratio_cb >= 1:
+                    st.success(f"✅ Por cada $1 de costo presente, se generan ${float(ratio_cb):.2f} de beneficios presentes.")
                 else:
-                    st.error(f"❌ Por cada $1 invertido, solo se recuperan ${float(datos_cb['relacion_costo_beneficio_dolares']):.2f}")
+                    st.error(f"❌ Los beneficios presentes son inferiores a los costos presentes.")
             
             with col2:
                 st.markdown("### ⏱️ En TIEMPO")
-                if datos_cb['payback_periodo_anios']:
+                if datos_cb['payback_periodo_anios'] is not None:
                     st.metric("Periodo de Recuperación", f"{float(datos_cb['payback_periodo_anios']):.1f} años")
-                    if datos_cb['payback_periodo_anios'] <= 2:
+                    if float(datos_cb['payback_periodo_anios']) == 0:
+                        st.success("✅ No requiere tiempo de recuperación: inversión inicial igual a cero.")
+                    elif datos_cb['payback_periodo_anios'] <= 2:
                         st.success("✅ Recuperación rápida")
                     elif datos_cb['payback_periodo_anios'] <= 5:
                         st.info("ℹ️ Recuperación moderada")
                     else:
                         st.warning("⚠️ Recuperación lenta")
                 else:
-                    st.metric("Periodo de Recuperación", "No recuperable")
-                    st.error("❌ Inversión no recuperable")
+                    st.metric("Periodo de Recuperación", "No recuperable en el horizonte")
+                    st.error("❌ Los flujos estimados no recuperan la inversión dentro del período proyectado.")
             
             with col3:
                 st.markdown("### 📦 En UNIDADES")
                 st.metric("Beneficio/Unidad", f"${float(datos_cb['beneficio_por_unidad']):,.2f}")
                 st.metric("Costo/Unidad", f"${float(datos_cb['costo_por_unidad']):,.2f}")
-                st.metric("Relación C-B", f"{float(datos_cb['relacion_cb_unidades']):.2f}")
-                if datos_cb['relacion_cb_unidades'] >= 1:
-                    st.success("✅ Rentable por unidad")
+                ratio_unidades = datos_cb.get('relacion_cb_unidades')
+                st.metric("Relación B/C", "No aplica" if ratio_unidades is None else f"{float(ratio_unidades):.2f}")
+                if ratio_unidades is None:
+                    st.info("No hay costos presentes para calcular el indicador.")
+                elif ratio_unidades >= 1:
+                    st.success("✅ Beneficio presente superior al costo por unidad.")
                 else:
-                    st.error("❌ No rentable por unidad")
+                    st.error("❌ Beneficio presente inferior al costo por unidad.")
             
             st.divider()
             st.subheader("📝 Interpretación Ejecutiva")
             
             interpretaciones = []
-            if datos_cb['relacion_costo_beneficio_dolares'] >= 1.5:
-                interpretaciones.append("**Rentabilidad Excelente:** Retorno significativo de la inversión.")
-            elif datos_cb['relacion_costo_beneficio_dolares'] >= 1:
-                interpretaciones.append("**Rentabilidad Aceptable:** El proyecto es viable.")
+            if ratio_cb is None:
+                interpretaciones.append("**Indicador incompleto:** no existe un valor presente de costos positivo para evaluar la relación B/C.")
+            elif ratio_cb >= 1.5:
+                interpretaciones.append("**Relación B/C favorable:** los beneficios presentes superan ampliamente los costos presentes.")
+            elif ratio_cb >= 1:
+                interpretaciones.append("**Relación B/C positiva:** los beneficios presentes cubren los costos presentes.")
             else:
-                interpretaciones.append("**Alerta:** El proyecto no es viable financieramente.")
-            
-            if datos_cb['payback_periodo_anios'] and datos_cb['payback_periodo_anios'] <= 3:
-                interpretaciones.append("**Liquidez:** Recuperación rápida del capital.")
+                interpretaciones.append("**Alerta:** los beneficios presentes no cubren los costos presentes.")
+
+            if datos_cb['payback_periodo_anios'] is not None and datos_cb['payback_periodo_anios'] <= 3:
+                interpretaciones.append("**Recuperación estimada:** el período calculado no supera tres años.")
             
             for interp in interpretaciones:
                 st.write(f"• {interp}")
             
             puntos_positivos = sum([
-                datos_cb['relacion_costo_beneficio_dolares'] >= 1,
+                ratio_cb is not None and ratio_cb >= 1,
                 datos_cb['payback_periodo_anios'] is not None and datos_cb['payback_periodo_anios'] <= 5,
-                datos_cb['relacion_cb_unidades'] >= 1
+                ratio_unidades is not None and ratio_unidades >= 1
             ])
-            
-            if puntos_positivos >= 2:
-                st.success("### ✅ RECOMENDACIÓN: APROBAR PROYECTO")
+
+            if ratio_cb is None:
+                st.warning("No se emite una recomendación automática: faltan costos presentes para completar la evaluación.")
+            elif puntos_positivos >= 2:
+                st.success("### ✅ RECOMENDACIÓN PRELIMINAR: PROYECTO FAVORABLE")
             elif puntos_positivos == 1:
-                st.warning("### ⚠️ RECOMENDACIÓN: EVALUAR CON PRECAUCIÓN")
+                st.warning("### ⚠️ RECOMENDACIÓN PRELIMINAR: REVISAR SUPUESTOS")
             else:
-                st.error("### ❌ RECOMENDACIÓN: RECHAZAR PROYECTO")
+                st.error("### ❌ RECOMENDACIÓN PRELIMINAR: REVISAR VIABILIDAD")
 
     else:
         st.warning("Completa el Estado de Pérdidas y Ganancias y genera el Cuadro de Operativización para realizar la proyección.")
