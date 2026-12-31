@@ -57,17 +57,40 @@ def get_datos_empresa(empresa_id):
             st.error(f"Error al cargar datos de la empresa: {e}")
     return {}
 
+def invalidar_cache_empresa(empresa_id):
+    """Invalida las lecturas de la empresa dentro del render actual."""
+    cache = st.session_state.get("_ep_data_cache")
+    if not isinstance(cache, dict):
+        return
+    empresa_key = str(empresa_id)
+    for key in list(cache):
+        if len(key) >= 2 and key[1] == empresa_key:
+            cache.pop(key, None)
+
+
 def get_datos_tabla(tabla, empresa_id, tipo_matriz_filter=None, strict=False):
+    """Lee datos con memoización aislada por usuario, empresa y render."""
     if not (supabase and empresa_id):
         if strict:
             raise RuntimeError("Conexión o empresa_id inválido.")
         return pd.DataFrame()
+
+    usuario = st.session_state.get("user")
+    usuario_id = str(getattr(usuario, "id", "sin_usuario"))
+    clave = (usuario_id, str(empresa_id), str(tabla), str(tipo_matriz_filter or ""))
+    cache = st.session_state.get("_ep_data_cache")
+    if isinstance(cache, dict) and clave in cache:
+        return cache[clave].copy(deep=True)
+
     try:
         query = supabase.table(tabla).select('*').eq('empresa_id', empresa_id)
         if tipo_matriz_filter:
             query = query.eq('tipo_matriz', tipo_matriz_filter)
         response = query.execute()
-        return pd.DataFrame(response.data) if response.data else pd.DataFrame()
+        datos = pd.DataFrame(response.data) if response.data else pd.DataFrame()
+        if isinstance(cache, dict):
+            cache[clave] = datos.copy(deep=True)
+        return datos
     except Exception as e:
         if strict:
             raise RuntimeError(
@@ -78,13 +101,30 @@ def get_datos_tabla(tabla, empresa_id, tipo_matriz_filter=None, strict=False):
         return pd.DataFrame()
 
 def guardar_analisis_db(empresa_id, tipo_analisis, contenido):
-    if supabase and empresa_id:
-        try:
-            supabase.table('empresas').update({f'analisis_{tipo_analisis}': contenido}).eq('id', empresa_id).execute()
-            st.success(f"✅ Análisis de {tipo_analisis.upper()} guardado en la nube.")
-            st.rerun()
-        except Exception as e:
-            st.error(f"Error al guardar análisis: {e}")
+    if not (supabase and empresa_id):
+        st.error("No se pudo guardar: falta la conexión o la empresa activa.")
+        return False
+    try:
+        campo = f"analisis_{tipo_analisis}"
+        respuesta = (
+            supabase.table("empresas")
+            .update({campo: contenido})
+            .eq("id", str(empresa_id))
+            .select(f"id, {campo}")
+            .execute()
+        )
+        filas = respuesta.data or []
+        if len(filas) != 1 or filas[0].get(campo) != contenido:
+            raise RuntimeError(
+                "Supabase no confirmó la actualización. Verifica los permisos de edición."
+            )
+        invalidar_cache_empresa(empresa_id)
+        st.success(f"✅ Análisis de {tipo_analisis.upper()} guardado y verificado.")
+        st.rerun()
+        return True
+    except Exception as e:
+        st.error(f"Error al guardar análisis: {e}")
+        return False
 
 
 def _valores_coinciden(esperado, guardado, tolerancia=0.000001):
@@ -123,6 +163,7 @@ def guardar_estado_resultados(empresa_id, datos):
             "La verificación del estado de resultados detectó diferencias en: "
             + ", ".join(diferencias)
         )
+    invalidar_cache_empresa(empresa_id)
     return guardado
 
 
@@ -189,6 +230,7 @@ def guardar_paquete_financiero(empresa_id, proyecciones, analisis):
     ):
         raise RuntimeError("La verificación del análisis costo-beneficio detectó diferencias.")
 
+    invalidar_cache_empresa(empresa_id)
     return {"proyecciones_guardadas": len(proyecciones_payload), "analisis_guardado": True}
 
 
@@ -204,61 +246,67 @@ def reemplazar_operativizacion_transaccional(empresa_id, filas):
     resultado = respuesta.data or {}
     if int(resultado.get("actividades_guardadas", -1)) != len(payload):
         raise RuntimeError("La cantidad de actividades guardadas no coincide con la enviada.")
+    invalidar_cache_empresa(empresa_id)
     return resultado
 
 
 def get_empresas():
-    """
-    Obtiene las empresas del usuario actual:
-    - Empresas creadas por el usuario
-    - Empresas compartidas con el usuario (como lector o editor)
-    """
-    if supabase and st.session_state.get("user"):
-        try:
-            user_id = st.session_state.user.id
+    """Obtiene empresas propias y compartidas en un máximo de tres consultas."""
+    if not (supabase and st.session_state.get("user")):
+        return pd.DataFrame(columns=["id", "nombre", "es_propietario", "permiso"])
+    try:
+        user_id = st.session_state.user.id
+        propias = (
+            supabase.table("empresas")
+            .select("id, nombre, propietario_id")
+            .eq("propietario_id", user_id)
+            .execute().data or []
+        )
+        compartidas = (
+            supabase.table("empresas_compartidas")
+            .select("empresa_id, permiso")
+            .eq("usuario_compartido_id", user_id)
+            .execute().data or []
+        )
 
-            # 1. Obtener empresas creadas por el usuario
-            response_propias = supabase.table('empresas').select('id, nombre, propietario_id').eq('propietario_id', user_id).execute()
-            empresas_propias = response_propias.data if response_propias.data else []
+        permisos = {
+            str(row["empresa_id"]): row.get("permiso", "lector")
+            for row in compartidas
+        }
+        ids_compartidas = [row["empresa_id"] for row in compartidas]
+        detalles_compartidas = []
+        if ids_compartidas:
+            detalles_compartidas = (
+                supabase.table("empresas")
+                .select("id, nombre, propietario_id")
+                .in_("id", ids_compartidas)
+                .execute().data or []
+            )
 
-            # 2. Obtener empresas compartidas con el usuario
-            response_compartidas = supabase.table('empresas_compartidas').select('empresa_id, permiso').eq('usuario_compartido_id', user_id).execute()
-            compartidas = response_compartidas.data if response_compartidas.data else []
+        resultado = []
+        ids_propias = set()
+        for empresa in propias:
+            fila = dict(empresa)
+            fila.update({"es_propietario": True, "permiso": "propietario"})
+            resultado.append(fila)
+            ids_propias.add(str(empresa["id"]))
 
-            # 3. Obtener detalles de las empresas compartidas
-            empresas_compartidas_list = []
-            for comp in compartidas:
-                try:
-                    resp_emp = supabase.table('empresas').select('id, nombre, propietario_id').eq('id', comp['empresa_id']).single().execute()
-                    if resp_emp.data:
-                        emp_data = resp_emp.data
-                        emp_data['permiso_compartido'] = comp['permiso']  # 'lector' o 'editor'
-                        empresas_compartidas_list.append(emp_data)
-                except:
-                    continue
+        for empresa in detalles_compartidas:
+            if str(empresa["id"]) in ids_propias:
+                continue
+            fila = dict(empresa)
+            fila.update({
+                "es_propietario": False,
+                "permiso": permisos.get(str(empresa["id"]), "lector"),
+            })
+            resultado.append(fila)
 
-            # 4. Combinar y marcar propiedad
-            todas_empresas = []
-
-            # Agregar propias
-            for emp in empresas_propias:
-                emp['es_propietario'] = True
-                emp['permiso'] = 'propietario'
-                todas_empresas.append(emp)
-
-            # Agregar compartidas (evitar duplicados si es propietario y compartida)
-            ids_existentes = {e['id'] for e in todas_empresas}
-            for emp in empresas_compartidas_list:
-                if emp['id'] not in ids_existentes:
-                    emp['es_propietario'] = False
-                    emp['permiso'] = emp.get('permiso_compartido', 'lector')
-                    todas_empresas.append(emp)
-
-            return pd.DataFrame(todas_empresas) if todas_empresas else pd.DataFrame(columns=['id', 'nombre', 'es_propietario', 'permiso'])
-
-        except Exception as e:
-            st.error(f"Error al cargar empresas: {e}")
-    return pd.DataFrame(columns=['id', 'nombre', 'es_propietario', 'permiso'])
+        return pd.DataFrame(resultado) if resultado else pd.DataFrame(
+            columns=["id", "nombre", "es_propietario", "permiso"]
+        )
+    except Exception as e:
+        st.error(f"Error al cargar empresas: {e}")
+        return pd.DataFrame(columns=["id", "nombre", "es_propietario", "permiso"])
 
 def compartir_empresa(empresa_id, email_usuario, permiso='lector'):
     """
@@ -412,14 +460,15 @@ def eliminar_empresa_segura(empresa_id):
     try:
         respuesta = supabase.rpc(
             "eliminar_empresa_completa",
-            {"p_empresa_id": empresa_id},
+            {"p_empresa_id": str(empresa_id)},
         ).execute()
+        resultado = respuesta.data or {}
+        if not resultado.get("eliminada"):
+            raise RuntimeError("Supabase no confirmó la eliminación de la empresa.")
+        invalidar_cache_empresa(empresa_id)
+        return True
     except Exception as err:
         raise RuntimeError(
-            "No se pudo ejecutar la eliminación transaccional. "
-            "No se realizó el borrado alternativo de tablas. "
-            "Verifica que la función eliminar_empresa_completa exista en Supabase "
-            "y que el usuario tenga autorización."
+            "No se pudo confirmar la eliminación transaccional. "
+            "La operación no debe considerarse completada."
         ) from err
-
-    return True
