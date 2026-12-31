@@ -9,6 +9,8 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+
+from ui.theme import render_page_header
 from plotly.subplots import make_subplots
 
 from exports.pdf_export import generar_pdf_completo_mejorado
@@ -54,7 +56,7 @@ def render_estrategia():
     puede_editar = ctx["puede_editar"]
     permiso_actual = ctx["permiso_actual"]
 
-    st.header("🎯 Formulación de Estrategias")
+    render_page_header("Formulación de estrategias", "Convierte los hallazgos del diagnóstico en líneas de acción coherentes y priorizadas.", "DIRECCIÓN ESTRATÉGICA")
 
     df_estrategias = get_datos_tabla('estrategias_generadas', empresa_id)
     df_foda_estrategia = get_datos_tabla('foda_cruzado', empresa_id)
