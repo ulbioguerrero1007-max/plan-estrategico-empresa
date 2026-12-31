@@ -30,6 +30,7 @@ HTML = """
 """
 
 CSS = """
+:host { display:block; width:100%; height:1px; overflow:visible !important; }
 #ep-director-root { font-family:var(--st-font,Inter,sans-serif); color:#17343a; }
 #ep-director-root * { box-sizing:border-box; }
 .ep-director-orb { position:fixed;z-index:999990;width:62px;height:62px;border:1px solid rgba(255,255,255,.72);border-radius:22px;background:linear-gradient(145deg,#123b43,#176b68 58%,#16a394);box-shadow:0 12px 34px rgba(13,55,58,.27),inset 0 1px 0 rgba(255,255,255,.3);display:grid;place-items:center;cursor:grab;touch-action:none;transition:box-shadow .2s,transform .2s; }
