@@ -130,6 +130,22 @@ class TestAIAndAssistant(unittest.TestCase):
         self.assertEqual(position_a, position_b)
         self.assertNotEqual(position_a, other_user)
 
+
+    def test_recomendaciones_atendidas_no_se_repiten_con_la_misma_evidencia(self):
+        import hashlib
+        import json
+        item = {"id": "activities_without_owner", "titulo": "Asignar responsables", "evidencia": "2 actividades sin responsable"}
+        fingerprint = hashlib.sha256(json.dumps(
+            [item["id"], item["titulo"], item["evidencia"]], ensure_ascii=False
+        ).encode("utf-8")).hexdigest()
+        history = [{"huella": fingerprint, "estado": "atendida"}]
+        self.assertEqual(ua._filtrar_recomendaciones_atendidas([item], history), [])
+
+    def test_recomendacion_vuelve_a_mostrarse_si_cambia_la_evidencia(self):
+        item = {"id": "activities_without_owner", "titulo": "Asignar responsables", "evidencia": "3 actividades sin responsable"}
+        history = [{"huella": "huella-anterior", "estado": "atendida"}]
+        self.assertEqual(ua._filtrar_recomendaciones_atendidas([item], history), [item])
+
     def test_recomendaciones_no_interrumpen_la_interfaz_si_falla_el_motor(self):
         original = ua.detectar_observaciones
         try:
