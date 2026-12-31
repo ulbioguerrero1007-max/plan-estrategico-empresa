@@ -14,6 +14,11 @@ HTML = """
       <button class="ep-icon-button" id="ep-director-minimize" aria-label="Minimizar">−</button>
     </header>
     <div class="ep-director-context" id="ep-director-context"></div>
+    <details class="ep-director-memory" id="ep-director-memory">
+      <summary id="ep-director-memory-summary">Continuidad de trabajo · sesión</summary>
+      <div class="ep-director-memory-list" id="ep-director-memory-list"></div>
+      <p>Registra con: <code>guardar objetivo: …</code>, <code>guardar decisión: …</code> o <code>guardar pendiente: …</code>. Para cerrar uno: <code>cerrar memoria: ID</code>.</p>
+    </details>
     <div class="ep-director-messages" id="ep-director-messages" role="log" aria-live="polite"></div>
     <div class="ep-director-suggestions" id="ep-director-suggestions"></div>
     <div class="ep-director-pending" id="ep-director-pending" hidden></div>
@@ -62,6 +67,14 @@ CSS = """
 .ep-director-heading small { font-size:10px;color:#c7e8e2; }
 .ep-icon-button { width:30px;height:30px;border:1px solid rgba(255,255,255,.25);border-radius:9px;background:rgba(255,255,255,.1);color:#fff;font-size:20px;cursor:pointer; }
 .ep-director-context { padding:10px 16px;background:#f0f7f3;border-bottom:1px solid #e1ece6;font-size:10px;color:#58736f; }
+.ep-director-memory { padding:8px 14px;border-bottom:1px solid #e6eee9;background:#fbfdfc;font-size:10px;color:#58736f; }
+.ep-director-memory summary { cursor:pointer;font-weight:700;color:#176b68; }
+.ep-director-memory-list { display:grid;gap:5px;padding-top:8px; }
+.ep-memory-item { padding:7px 9px;border:1px solid #e2ece6;border-radius:9px;background:#fff; }
+.ep-memory-item strong { display:block;margin-bottom:3px;color:#176b68;font-size:9px; }
+.ep-memory-item span { display:block;color:#45605d;line-height:1.4;overflow-wrap:anywhere; }
+.ep-director-memory p { margin:7px 0 0;color:#829492;font-size:9px;line-height:1.45; }
+.ep-director-memory code { color:#176b68; }
 .ep-director-messages { flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px 14px 8px; }
 .ep-message { max-width:92%;padding:10px 12px;border-radius:14px;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere; }
 .ep-message.assistant { align-self:flex-start;background:#edf5f1;border:1px solid #e0ebe5;border-bottom-left-radius:5px;color:#29494b; }
@@ -90,6 +103,8 @@ export default function(component) {
   const orb=root.querySelector("#ep-director-orb"),panel=root.querySelector("#ep-director-panel");
   const toast=root.querySelector("#ep-director-toast"),messages=root.querySelector("#ep-director-messages");
   const suggestions=root.querySelector("#ep-director-suggestions"),pending=root.querySelector("#ep-director-pending");
+  const memoryList=root.querySelector("#ep-director-memory-list");
+  const memorySummary=root.querySelector("#ep-director-memory-summary");
   const input=root.querySelector("#ep-director-input"),context=root.querySelector("#ep-director-context");
   const subtitle=root.querySelector("#ep-director-subtitle"),listeners=[];
   const listen=(el,event,fn,opts)=>{el.addEventListener(event,fn,opts);listeners.push(()=>el.removeEventListener(event,fn,opts));};
@@ -97,7 +112,19 @@ export default function(component) {
   const clamp=()=>{pos.x=Math.max(8,Math.min(window.innerWidth-70,pos.x));pos.y=Math.max(8,Math.min(window.innerHeight-70,pos.y));};
   const place=()=>{clamp();orb.style.left=pos.x+"px";orb.style.top=pos.y+"px";panel.style.left=Math.max(8,Math.min(window.innerWidth-panel.offsetWidth-8,pos.x+62-panel.offsetWidth))+"px";panel.style.top=Math.max(8,Math.min(window.innerHeight-panel.offsetHeight-8,pos.y-panel.offsetHeight-12))+"px";toast.style.left=Math.max(8,Math.min(window.innerWidth-toast.offsetWidth-8,pos.x+68-toast.offsetWidth))+"px";toast.style.top=Math.max(8,Math.min(window.innerHeight-toast.offsetHeight-8,pos.y-toast.offsetHeight-10))+"px";};
   const setOpen=value=>{opened=value;panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;orb.setAttribute("aria-expanded",String(opened));place();setStateValue("open",opened);if(opened)window.requestAnimationFrame(()=>input.focus());else orb.focus();};
-  messages.replaceChildren();suggestions.replaceChildren();pending.replaceChildren();
+  messages.replaceChildren();suggestions.replaceChildren();pending.replaceChildren();memoryList.replaceChildren();
+  const workMemory=(data?.work_memory||[]).slice(-8);
+  memorySummary.textContent="Continuidad de trabajo · sesión ("+workMemory.length+")";
+  workMemory.forEach(item=>{
+    const card=document.createElement("div"),label=document.createElement("strong"),body=document.createElement("span");
+    card.className="ep-memory-item";
+    label.textContent=(item.label||"Nota declarada")+" · "+(item.id||"");
+    body.textContent=String(item.text||"");
+    card.append(label,body);memoryList.appendChild(card);
+  });
+  if(!workMemory.length){
+    const empty=document.createElement("div");empty.textContent="Aún no hay objetivos, decisiones ni pendientes guardados en esta sesión.";memoryList.appendChild(empty);
+  }
   (data?.messages||[]).slice(-18).forEach(item=>{const n=document.createElement("div");n.className="ep-message "+(item.role==="user"?"user":"assistant");n.textContent=String(item.content||"");messages.appendChild(n);});
   context.textContent=(data?.module||"Centro Estratégico")+" · "+(data?.company||"Empresa")+" · "+(data?.route_label?"Ruta: "+data.route_label+" · ":"")+"Avance "+(data?.progress??0)+"% · "+(data?.diagnosis_status||"Estado no disponible");
   messages.scrollTop=messages.scrollHeight;
