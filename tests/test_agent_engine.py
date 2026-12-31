@@ -44,6 +44,67 @@ class TestDirectorEngine(unittest.TestCase):
         findings = detectar_observaciones(context)
         self.assertIn("activities_without_owner", [x["id"] for x in findings])
 
+    def test_detecta_plazos_vacios_solo_si_existe_columna(self):
+        context = {
+            "page_key": "operativizacion",
+            "datos_pantalla": {
+                "operativizacion": {
+                    "registros": 2,
+                    "muestra": [
+                        {"descripcion_actividad": "Comprar insumos", "plazo": ""},
+                        {"descripcion_actividad": "Instalar equipo", "plazo": "30 días"},
+                    ],
+                }
+            },
+        }
+        findings = detectar_observaciones(context)
+        self.assertIn("activities_without_deadline", [x["id"] for x in findings])
+
+    def test_detecta_brechas_financieras_si_hay_costos_positivos(self):
+        context = {
+            "page_key": "operativizacion",
+            "datos_pantalla": {
+                "operativizacion": {
+                    "registros": 1,
+                    "muestra": [{"descripcion_actividad": "Implementar", "costo": 250}],
+                },
+                "perdida_ganancia": {"registros": 0, "muestra": []},
+                "analisis_costo_beneficio": {"registros": 0, "muestra": []},
+            },
+        }
+        findings = detectar_observaciones(context)
+        ids = [x["id"] for x in findings]
+        self.assertIn("budget_without_pyg", ids)
+        self.assertIn("budget_without_cost_benefit", ids)
+
+    def test_costo_cero_no_se_interpreta_como_falta_o_error(self):
+        context = {
+            "page_key": "operativizacion",
+            "datos_pantalla": {
+                "operativizacion": {
+                    "registros": 1,
+                    "muestra": [{"descripcion_actividad": "Actividad sin costo asignado", "costo": 0}],
+                },
+                "perdida_ganancia": {"registros": 0, "muestra": []},
+                "analisis_costo_beneficio": {"registros": 0, "muestra": []},
+            },
+        }
+        findings = detectar_observaciones(context)
+        ids = [x["id"] for x in findings]
+        self.assertNotIn("budget_without_pyg", ids)
+        self.assertNotIn("budget_without_cost_benefit", ids)
+
+    def test_recomendaciones_de_nuevos_hallazgos_son_especificas(self):
+        findings = [
+            {"id": "activities_without_deadline", "modulo": "Ejecución", "evidencia": "2 actividades sin plazo"},
+            {"id": "budget_without_pyg", "modulo": "Finanzas", "evidencia": "Costos positivos; P&G vacío"},
+            {"id": "budget_without_cost_benefit", "modulo": "Finanzas", "evidencia": "Costos positivos; C-B vacío"},
+        ]
+        recommendations = generar_recomendaciones(findings)
+        self.assertIn("plazo", recommendations[0]["recomendacion"].lower())
+        self.assertIn("pérdidas y ganancias", recommendations[1]["recomendacion"].lower())
+        self.assertIn("costo-beneficio", recommendations[2]["recomendacion"].lower())
+
     def test_prioriza_por_impacto_y_urgencia(self):
         findings = priorizar_observaciones([
             {"id": "baja", "impacto": 1, "urgencia": 1, "severidad": "baja"},
