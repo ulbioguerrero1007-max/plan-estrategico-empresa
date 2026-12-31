@@ -29,6 +29,9 @@ def procesar_comando_memoria(query, memoria):
     text = str(query or "").strip()
     lowered = text.lower()
 
+    if lowered == "limpiar memoria":
+        return "La continuidad de trabajo de esta sesión se ha limpiado.", []
+
     if lowered in {"ver memoria", "ver continuidad", "mostrar memoria"}:
         if not items:
             return "Todavía no hay objetivos, decisiones ni pendientes guardados en esta sesión.", items
