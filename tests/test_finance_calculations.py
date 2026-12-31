@@ -55,5 +55,5 @@ class TestFinanceCalculations(unittest.TestCase):
             generar_proyecciones(self.base, 0, 0, 0, 1, 0.8)
 
 
-if __( "name__") == "__main__":
+if __name__ == "__main__":
     unittest.main()
