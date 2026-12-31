@@ -217,10 +217,15 @@ def render_asistente_guia(
         ).strip()
         evidence = str(first_recommendation.get("evidencia") or "Evidencia no especificada").strip()
         confidence = str(first_recommendation.get("confianza_evidencia") or "no determinada").strip()
+        historical_context = str(
+            first_recommendation.get("contexto_historico") or ""
+        ).strip()
         suggestion_text = (
             f"{recommendation_title}. {recommendation_action} "
             f"Evidencia: {evidence} Confianza: {confidence}."
         )
+        if historical_context:
+            suggestion_text += f" Contexto histórico: {historical_context}"
         priority_label = f"PRIORIDAD {str(first_recommendation.get('severidad') or 'EN REVISIÓN').upper()}"
     else:
         suggestion_text = diagnosis["titular"]
