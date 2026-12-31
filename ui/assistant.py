@@ -107,6 +107,26 @@ def _scope_key(user_id, empresa_id, page_key, kind):
     return f"ep_director_{kind}_{digest}"
 
 
+
+def _filtrar_recomendaciones_atendidas(recommendations, history):
+    """Oculta solo recomendaciones cuya misma evidencia ya fue atendida o descartada."""
+    handled = {
+        item.get("huella") for item in history or []
+        if item.get("estado") in {"atendida", "descartada"} and item.get("huella")
+    }
+    pending = []
+    for item in recommendations or []:
+        fingerprint = hashlib.sha256(
+            json.dumps(
+                [str(item.get("id") or ""), str(item.get("titulo") or "Hallazgo del plan").strip()[:180],
+                 str(item.get("evidencia") or "").strip()[:1200]],
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        if fingerprint not in handled:
+            pending.append(item)
+    return pending
+
 def _get_recommendations(screen_context):
     """Obtiene recomendaciones deterministas; nunca llama al modelo para dibujar la mascota."""
     try:
@@ -172,6 +192,7 @@ def render_asistente_guia(
         item for item in _get_recommendations(screen_context)
         if str(item.get("id")) not in dismissed
     ]
+    recommendations = _filtrar_recomendaciones_atendidas(recommendations, history)
     first_recommendation = recommendations[0] if recommendations else None
     suggestion_text = (
         str(first_recommendation.get("recomendacion") or first_recommendation.get("detalle") or "")
