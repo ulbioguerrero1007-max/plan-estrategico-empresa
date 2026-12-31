@@ -99,5 +99,139 @@ class TestSupabaseSafety(unittest.TestCase):
         )
 
 
+
+    def test_guardar_estado_resultados_verifica_valores_persistidos(self):
+        store = {}
+
+        class Query:
+            def __init__(self):
+                self.operation = "select"
+
+            def upsert(self, payload, on_conflict=None):
+                self.operation = "upsert"
+                self.payload = dict(payload)
+                self.conflict = on_conflict
+                return self
+
+            def select(self, *_):
+                self.operation = "select"
+                return self
+
+            def eq(self, *_):
+                return self
+
+            def limit(self, *_):
+                return self
+
+            def execute(self):
+                if self.operation == "upsert":
+                    store.update(self.payload)
+                    return types.SimpleNamespace(data=[dict(store)])
+                return types.SimpleNamespace(data=[dict(store)] if store else [])
+
+        ss.supabase = types.SimpleNamespace(table=lambda _: Query())
+        datos = {
+            "empresa_id": "empresa-1",
+            "ingresos_ventas": 12500.0,
+            "utilidad_neta": 2200.0,
+        }
+        guardado = ss.guardar_estado_resultados("empresa-1", datos)
+        self.assertEqual(guardado["utilidad_neta"], 2200.0)
+        self.assertEqual(store["ingresos_ventas"], 12500.0)
+
+    def test_guardar_estado_resultados_rechaza_diferencias(self):
+        class Query:
+            def upsert(self, *_args, **_kwargs):
+                return self
+            def select(self, *_):
+                return self
+            def eq(self, *_):
+                return self
+            def limit(self, *_):
+                return self
+            def execute(self):
+                return types.SimpleNamespace(data=[{
+                    "empresa_id": "empresa-1",
+                    "ingresos_ventas": 900.0,
+                }])
+
+        ss.supabase = types.SimpleNamespace(table=lambda _: Query())
+        with self.assertRaisesRegex(RuntimeError, "diferencias"):
+            ss.guardar_estado_resultados(
+                "empresa-1",
+                {"empresa_id": "empresa-1", "ingresos_ventas": 1000.0},
+            )
+
+    def test_guardar_paquete_financiero_usa_rpc_y_verifica_lecturas(self):
+        proyeccion = [{
+            "anio": 1,
+            "ingresos_proyectados": 1500.0,
+            "costos_proyectados": 700.0,
+            "utilidad_neta_proyectada": 600.0,
+        }]
+        analisis = {
+            "empresa_id": "empresa-1",
+            "inversion_total": 100.0,
+            "vpn_total": 600.0,
+            "relacion_costo_beneficio_dolares": 6.0,
+            "payback_periodo_anios": 0.0,
+            "unidades_proyectadas": 10,
+            "beneficio_por_unidad": 60.0,
+            "costo_por_unidad": 10.0,
+            "relacion_cb_unidades": 6.0,
+            "tasa_descuento": 0.1,
+        }
+        calls = []
+
+        class Query:
+            def __init__(self, table):
+                self.table = table
+            def select(self, *_):
+                return self
+            def eq(self, *_):
+                return self
+            def limit(self, *_):
+                return self
+            def execute(self):
+                if self.table == "proyeccion_financiera":
+                    return types.SimpleNamespace(data=proyeccion)
+                return types.SimpleNamespace(data=[analisis])
+
+        class FakeClient:
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(
+                    execute=lambda: types.SimpleNamespace(
+                        data={"analisis_guardado": True, "proyecciones_guardadas": 1}
+                    )
+                )
+            def table(self, name):
+                return Query(name)
+
+        ss.supabase = FakeClient()
+        result = ss.guardar_paquete_financiero("empresa-1", proyeccion, analisis)
+        self.assertEqual(result["proyecciones_guardadas"], 1)
+        self.assertEqual(calls[0][0], "guardar_paquete_financiero")
+
+    def test_reemplazar_operativizacion_usa_rpc_transaccional(self):
+        calls = []
+
+        class FakeClient:
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(
+                    execute=lambda: types.SimpleNamespace(
+                        data={"actividades_guardadas": 1}
+                    )
+                )
+
+        ss.supabase = FakeClient()
+        filas = [{"estrategia_id": "E1", "numero_actividad": "1"}]
+        resultado = ss.reemplazar_operativizacion_transaccional("empresa-1", filas)
+        self.assertEqual(resultado["actividades_guardadas"], 1)
+        self.assertEqual(calls[0][0], "reemplazar_operativizacion_seguro")
+        self.assertEqual(calls[0][1]["p_filas"][0]["empresa_id"], "empresa-1")
+
+
 if __name__ == "__main__":
     unittest.main()
