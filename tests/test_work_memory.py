@@ -1,6 +1,6 @@
 import unittest
 
-from agent.work_memory import procesar_comando_memoria
+from agent.work_memory import procesar_comando_memoria, relacionar_memoria_diagnostico
 
 
 class WorkMemoryTests(unittest.TestCase):
@@ -39,6 +39,28 @@ class WorkMemoryTests(unittest.TestCase):
         answer, memory = procesar_comando_memoria("cerrar memoria: ABC123", initial)
         self.assertIn("retirado", answer)
         self.assertEqual(memory, [])
+
+    def test_relates_memory_to_finding_by_shared_terms(self):
+        memory = [{
+            "id": "ABC123", "tipo": "pendiente",
+            "text": "Validar indicadores de rentabilidad y margen",
+        }]
+        findings = [{
+            "id": "cmi_rows_without_kpi",
+            "titulo": "Completar indicadores de rentabilidad",
+            "modulo": "CMI",
+            "evidencia": "Falta KPI para margen neto",
+        }]
+        relations = relacionar_memoria_diagnostico(memory, findings)
+        self.assertEqual(relations[0]["estado"], "coincidencia_textual")
+        self.assertIn("rentabilidad", relations[0]["coincidencias"][0]["terminos"])
+
+    def test_keeps_memory_without_textual_match(self):
+        memory = [{"id": "DEF456", "tipo": "objetivo", "text": "Capacitar equipo comercial"}]
+        findings = [{"id": "finance", "titulo": "Revisar flujo de caja", "evidencia": "Caja mensual"}]
+        relations = relacionar_memoria_diagnostico(memory, findings)
+        self.assertEqual(relations[0]["estado"], "sin_coincidencia_textual")
+        self.assertEqual(relations[0]["coincidencias"], [])
 
     def test_unrecognized_text_is_not_intercepted(self):
         answer, memory = procesar_comando_memoria("¿Qué priorizo?", [])
