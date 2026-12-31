@@ -141,9 +141,9 @@ def render_asistente_guia(
     module = screen_context.get("modulo", "Centro Estratégico")
     diagnosis = construir_diagnostico_ejecutivo(screen_context, porcentaje)
     welcome = (
-        f"Estoy revisando {empresa_nombre} desde el perfil {perfil_vista}.\\n"
+        f"Estoy revisando {empresa_nombre} desde el perfil {perfil_vista}.\n"
         + diagnosis["texto"]
-        + "\\n\\nPuedo ayudarte a profundizar en cualquiera de estas prioridades."
+        + "\n\nPuedo ayudarte a profundizar en cualquiera de estas prioridades."
     )
     st.session_state.setdefault(chat_key, [{"role": "assistant", "content": welcome}])
     if not any(item.get("role") == "user" for item in st.session_state[chat_key]):
