@@ -99,9 +99,10 @@ export default function(component) {
   const setOpen=value=>{opened=value;panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;orb.setAttribute("aria-expanded",String(opened));place();setStateValue("open",opened);if(opened)window.requestAnimationFrame(()=>input.focus());else orb.focus();};
   messages.replaceChildren();suggestions.replaceChildren();pending.replaceChildren();
   (data?.messages||[]).slice(-18).forEach(item=>{const n=document.createElement("div");n.className="ep-message "+(item.role==="user"?"user":"assistant");n.textContent=String(item.content||"");messages.appendChild(n);});
-  context.textContent=(data?.module||"Centro Estratégico")+" · "+(data?.company||"Empresa")+" · Avance "+(data?.progress??0)+"%";
+  context.textContent=(data?.module||"Centro Estratégico")+" · "+(data?.company||"Empresa")+" · Avance "+(data?.progress??0)+"% · "+(data?.diagnosis_status||"Estado no disponible");
   messages.scrollTop=messages.scrollHeight;
   subtitle.textContent=data?.module||"Estrategia en contexto";
+  root.querySelector(".ep-toast-label").textContent=data?.priority_label||"DIRECTOR VIRTUAL";
   root.querySelector("#ep-toast-message").textContent=data?.suggestion||"Tengo una observación sobre esta pantalla.";
   panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;
   (data?.suggestions||[]).slice(0,3).forEach(item=>{const b=document.createElement("button");b.className="ep-suggestion";b.type="button";b.textContent=item.label;listen(b,"click",()=>setTriggerValue("send",item.prompt));suggestions.appendChild(b);});
