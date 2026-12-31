@@ -142,7 +142,7 @@ def obtener_historial_director(empresa_id, usuario_id, limite=30):
         supabase.table("director_historial").select(
             "id,huella,hallazgo_id,titulo,detalle,evidencia,recomendacion,modulo,severidad,confianza,estado,primera_deteccion,ultima_deteccion"
         ).eq("empresa_id", str(empresa_id)).eq("usuario_id", str(usuario_id))
-        .order("ultima_deteccion", desc=True).limit(max(1, min(int(limite), 100))).execute()
+        .order("ultima_deteccion", desc=True).limit(max(1, min(int(limite), 1000))).execute()
     )
     return respuesta.data or []
 
