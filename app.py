@@ -20,6 +20,7 @@ from pages.diagnostico import render as render_diagnostico_workspace
 from pages.estrategia import render as render_estrategia_workspace
 from pages.ejecucion import render as render_ejecucion
 from pages.resultados import render as render_resultados
+from pages.inteligencia_evolutiva import render as render_inteligencia_evolutiva
 
 st.set_page_config(
     page_title="Estratega Pro 2.0",
@@ -356,6 +357,12 @@ def aplicacion_principal():
                     title="Resultados",
                     icon="📈",
                     url_path="resultados",
+                ),
+                st.Page(
+                    lambda: _render_page_with_agent("inteligencia", render_inteligencia_evolutiva),
+                    title="Inteligencia evolutiva",
+                    icon="🧭",
+                    url_path="inteligencia-evolutiva",
                 ),
             ],
         }
