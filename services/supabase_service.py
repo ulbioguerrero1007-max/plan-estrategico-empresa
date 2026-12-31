@@ -133,46 +133,32 @@ def get_empresas():
 
 def compartir_empresa(empresa_id, email_usuario, permiso='lector'):
     """
-    Comparte una empresa con otro usuario.
+    Comparte una empresa mediante una RPC que valida en la base de datos
+    que el usuario autenticado sea propietario. El UUID del destinatario
+    nunca se expone al cliente.
     """
-    if supabase and empresa_id and email_usuario:
-        try:
-            # Buscar el usuario por email
-            resp_usuario = supabase.rpc('get_user_id_by_email', {'email_input': email_usuario}).execute()
-            
-            if not resp_usuario.data:
-                return False, "Usuario no encontrado. Asegúrate de que el email esté registrado."
-            
-            usuario_compartir_id = resp_usuario.data
-            
-            # Verificar que no sea el propietario
-            resp_empresa = supabase.table('empresas').select('propietario_id').eq('id', empresa_id).single().execute()
-            if resp_empresa.data and resp_empresa.data['propietario_id'] == usuario_compartir_id:
-                return False, "No puedes compartir con el propietario"
+    if not (supabase and empresa_id and email_usuario):
+        return False, "Datos incompletos"
 
-            # Verificar si ya está compartida
-            resp_existente = supabase.table('empresas_compartidas').select('*').eq('empresa_id', empresa_id).eq('usuario_compartido_id', usuario_compartir_id).execute()
-            if resp_existente.data:
-                # Actualizar permiso y guardar email
-                supabase.table('empresas_compartidas').update({
-                    'permiso': permiso,
-                    'email_compartido': email_usuario  # <-- Guardar email
-                }).eq('empresa_id', empresa_id).eq('usuario_compartido_id', usuario_compartir_id).execute()
-                return True, "Permiso actualizado"
+    if permiso not in ("lector", "editor"):
+        return False, "El permiso debe ser lector o editor."
 
-            # Crear nuevo registro con email
-            supabase.table('empresas_compartidas').insert({
-                'empresa_id': empresa_id,
-                'usuario_compartido_id': usuario_compartir_id,
-                'email_compartido': email_usuario,  # <-- Guardar email aquí
-                'permiso': permiso
-            }).execute()
+    try:
+        respuesta = supabase.rpc(
+            "compartir_empresa_segura",
+            {
+                "p_empresa_id": str(empresa_id),
+                "p_email": email_usuario.strip().lower(),
+                "p_permiso": permiso,
+            },
+        ).execute()
 
-            return True, f"Empresa compartida con {email_usuario} como {permiso}"
-
-        except Exception as e:
-            return False, f"Error al compartir: {e}"
-    return False, "Datos incompletos"
+        resultado = respuesta.data or {}
+        return bool(resultado.get("ok")), resultado.get(
+            "message", "No se pudo confirmar el cambio de permisos."
+        )
+    except Exception as e:
+        return False, f"Error al compartir: {e}"
 
 def eliminar_compartir(empresa_id, usuario_compartido_id):
     """Elimina el acceso compartido a un usuario."""
