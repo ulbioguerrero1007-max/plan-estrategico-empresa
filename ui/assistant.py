@@ -6,13 +6,13 @@ import uuid
 import streamlit as st
 
 from services.ai_service import consultar_director_virtual
-from services.supabase_service import (supabase, registrar_historial_director, obtener_historial_director, actualizar_estado_historial_director)
+from services.supabase_service import (supabase, get_datos_tabla, registrar_historial_director, obtener_historial_director, actualizar_estado_historial_director)
 from agent.observations import detectar_observaciones
 from agent.prioritization import priorizar_observaciones
 from agent.recommendation_engine import generar_recomendaciones
 from agent.learning import construir_perfil_aprendizaje, enriquecer_recomendaciones
 from agent.executive_diagnosis import construir_diagnostico_ejecutivo
-from agent.work_memory import procesar_comando_memoria, relacionar_memoria_diagnostico
+from agent.work_memory import procesar_comando_memoria, relacionar_memoria_diagnostico, evaluar_evidencia_operativa
 from ui.director_widget import render_director_component
 
 
@@ -174,6 +174,21 @@ def render_asistente_guia(
     memory_links = relacionar_memoria_diagnostico(
         st.session_state[memory_key], diagnosis.get("prioridades", [])
     )
+    operational_rows = []
+    operational_data_available = False
+    if authenticated_user_id and empresa_id and any(
+        item.get("actividades_vinculadas")
+        for item in st.session_state[memory_key] if isinstance(item, dict)
+    ):
+        try:
+            df_operational = get_datos_tabla("operativizacion", empresa_id, strict=True)
+            operational_rows = df_operational.to_dict(orient="records") if df_operational is not None else []
+            operational_data_available = True
+        except Exception:
+            operational_data_available = False
+    memory_evidence = evaluar_evidencia_operativa(
+        st.session_state[memory_key], operational_rows, disponible=operational_data_available
+    )
     history_error = None
     history = []
     if authenticated_user_id and empresa_id:
@@ -269,6 +284,7 @@ def render_asistente_guia(
             "messages": st.session_state[chat_key][-18:],
             "work_memory": st.session_state[memory_key][-8:],
             "memory_links": memory_links,
+            "memory_evidence": memory_evidence,
             "suggestions": [
                 {"label": str(label)[:45], "prompt": str(prompt)[:1000]}
                 for label, prompt in quick_questions[:3]
@@ -334,7 +350,7 @@ def render_asistente_guia(
         query = query.strip()[:3000]
         st.session_state[chat_key].append({"role": "user", "content": query})
         memory_answer, updated_memory = procesar_comando_memoria(
-            query, st.session_state[memory_key]
+            query, st.session_state[memory_key], memory_evidence
         )
         if memory_answer is not None:
             st.session_state[memory_key] = updated_memory
