@@ -9,6 +9,8 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+
+from ui.theme import render_page_header
 from plotly.subplots import make_subplots
 
 from exports.pdf_export import generar_pdf_completo_mejorado
@@ -54,7 +56,7 @@ def render_cmi():
     puede_editar = ctx["puede_editar"]
     permiso_actual = ctx["permiso_actual"]
 
-    st.header("CMI / Indicadores")
+    render_page_header("Cuadro de mando integral", "Da seguimiento a objetivos, indicadores y resultados desde las perspectivas del negocio.", "MEDICIÓN DEL DESEMPEÑO")
     df_estrategias_cmi = get_datos_tabla('estrategias_generadas', empresa_id)
     
     if not df_estrategias_cmi.empty:
