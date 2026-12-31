@@ -37,7 +37,7 @@ def render_centro_estrategico():
                 <h1 style="font-size:1.8rem;margin:0;">Centro Estratégico</h1>
                 <div style="color:#718586;font-size:.88rem;margin-top:4px;">Una lectura clara del estado, las prioridades y los resultados del plan.</div>
             </div>
-            <div style="background:#e4f1ec;border:1px solid #d5e7df;color:#176b68;padding:7px 12px;border-radius:999px;font-size:.76rem;font-weight:800;">VISTA {html.escape(str(perfil).upper())}</div>
+            <div style="background:#e4f1ec;border:1px solid #d5e7df;color:#176B68;padding:7px 12px;border-radius:999px;font-size:.76rem;font-weight:800;">VISTA {html.escape(str(perfil).upper())}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -91,12 +91,12 @@ def render_centro_estrategico():
         if utilidad_neta != 0:
             ratio = (presupuesto_total / utilidad_neta) * 100 if utilidad_neta else 0
             estado_fin = "El presupuesto supera la utilidad neta registrada." if presupuesto_total > utilidad_neta else f"El presupuesto equivale al {ratio:.1f}% de la utilidad neta."
-            color_fin = "#a45a19" if presupuesto_total > utilidad_neta else "#176b68"
+            color_fin = "#B47B28" if presupuesto_total > utilidad_neta else "#176B68"
             finanzas_html = (
                 f'<div class="ep-number">${utilidad_neta:,.2f}</div>'
                 f'<div class="ep-muted">Utilidad neta registrada</div>'
                 f'<div style="height:13px"></div><div style="background:#edf3f0;border-radius:99px;height:8px;overflow:hidden;">'
-                f'<div style="width:{max(0,min(100,ratio)):.1f}%;height:8px;background:#159b8e;border-radius:99px;"></div></div>'
+                f'<div style="width:{max(0,min(100,ratio)):.1f}%;height:8px;background:#16A394;border-radius:99px;"></div></div>'
                 f'<div style="color:{color_fin};font-size:.82rem;font-weight:700;margin-top:10px;">{html.escape(estado_fin)}</div>'
             )
         else:
@@ -106,12 +106,12 @@ def render_centro_estrategico():
         st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
         coherencia_score, alertas_coherencia = auditar_coherencia_plan(empresa_id, empresa_data=empresa_data)
         estado_coherencia = "Revisión necesaria" if any(a.get("nivel") == "warning" for a in alertas_coherencia) else "Sin alertas críticas"
-        color_coherencia = "#a45a19" if estado_coherencia == "Revisión necesaria" else "#176b68"
+        color_coherencia = "#B47B28" if estado_coherencia == "Revisión necesaria" else "#176B68"
         coherencia_html = (
             f'<div style="display:flex;align-items:baseline;gap:8px;"><span class="ep-number">{coherencia_score}</span>'
             f'<span class="ep-muted">/ 100 puntos</span></div>'
             f'<div style="background:#edf3f0;border-radius:99px;height:8px;overflow:hidden;margin:9px 0 10px;">'
-            f'<div style="width:{max(0,min(100,int(coherencia_score)))}%;height:8px;background:#159b8e;border-radius:99px;"></div></div>'
+            f'<div style="width:{max(0,min(100,int(coherencia_score)))}%;height:8px;background:#16A394;border-radius:99px;"></div></div>'
             f'<div style="color:{color_coherencia};font-size:.82rem;font-weight:700;">{estado_coherencia}</div>'
         )
         _panel("Coherencia del plan", "Consistencia entre los módulos estratégicos", coherencia_html)
