@@ -98,17 +98,35 @@ export default function(component) {
   panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;
   (data?.suggestions||[]).slice(0,3).forEach(item=>{const b=document.createElement("button");b.className="ep-suggestion";b.type="button";b.textContent=item.label;listen(b,"click",()=>setTriggerValue("send",item.prompt));suggestions.appendChild(b);});
   if(data?.pending){pending.hidden=false;const t=document.createElement("div");t.className="ep-pending-title";t.textContent=data.pending.title||"Propuesta pendiente";const d=document.createElement("div");d.textContent=data.pending.summary||"Revisa la propuesta antes de aplicarla.";pending.append(t,d);const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Ver detalles de la propuesta";const pre=document.createElement("pre");pre.textContent=data.pending.details||"Sin detalles adicionales.";pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.fontSize="10px";details.append(summary,pre);pending.append(details);if(data.can_edit){const a=document.createElement("div");a.className="ep-pending-actions";const yes=document.createElement("button"),no=document.createElement("button");yes.type=no.type="button";yes.textContent="Aprobar propuesta";no.textContent="Descartar";listen(yes,"click",()=>setTriggerValue("approve",true));listen(no,"click",()=>setTriggerValue("reject",true));a.append(yes,no);pending.append(a);}else{const note=document.createElement("div");note.textContent="Tu permiso es de lectura; puedes revisar, pero no aprobar.";pending.append(note);}}else{pending.hidden=true;}
-  listen(orb,"click",()=>setOpen(true));
   listen(root.querySelector("#ep-director-minimize"),"click",()=>setOpen(false));
   listen(root.querySelector("#ep-toast-close"),"click",()=>{toast.hidden=true;if(data?.dismiss_id)setTriggerValue("dismiss",data.dismiss_id);});
   listen(root.querySelector("#ep-director-clear"),"click",()=>setTriggerValue("clear",true));
   listen(root.querySelector("#ep-director-form"),"submit",e=>{e.preventDefault();const v=input.value.trim();if(v){setTriggerValue("send",v);input.value="";}});
-  let dragging=false,sx=0,sy=0,ox=0,oy=0;
-  const down=e=>{if(e.target.closest("button"))return;dragging=true;sx=e.clientX;sy=e.clientY;ox=pos.x;oy=pos.y;if(e.currentTarget.setPointerCapture)e.currentTarget.setPointerCapture(e.pointerId);};
-  const move=e=>{if(dragging){pos={x:ox+e.clientX-sx,y:oy+e.clientY-sy};place();}};
-  const up=()=>{if(dragging){dragging=false;place();setStateValue("position",pos);}};
+  let dragging=false,moved=false,suppressOrbClick=false,sx=0,sy=0,ox=0,oy=0;
+  const down=e=>{
+    // El propio icono es un botón y sí debe poder arrastrarse; solo ignoramos
+    // los controles internos de la cabecera del chat.
+    if(e.target.closest("#ep-director-drag button"))return;
+    dragging=true;moved=false;sx=e.clientX;sy=e.clientY;ox=pos.x;oy=pos.y;
+    if(e.currentTarget.setPointerCapture)e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move=e=>{
+    if(!dragging)return;
+    if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>4)moved=true;
+    pos={x:ox+e.clientX-sx,y:oy+e.clientY-sy};place();
+  };
+  const up=()=>{
+    if(!dragging)return;
+    dragging=false;place();setStateValue("position",pos);
+    if(moved){suppressOrbClick=true;window.setTimeout(()=>{suppressOrbClick=false;},0);}
+  };
+  listen(orb,"click",()=>{if(suppressOrbClick){suppressOrbClick=false;return;}setOpen(true);});
   [orb,root.querySelector("#ep-director-drag")].forEach(el=>{listen(el,"pointerdown",down);listen(el,"pointermove",move);listen(el,"pointerup",up);listen(el,"pointercancel",up);});
-  listen(window,"resize",place);place();
+  listen(window,"resize",()=>{
+    const before={x:pos.x,y:pos.y};place();
+    if(before.x!==pos.x||before.y!==pos.y)setStateValue("position",pos);
+  });
+  place();
   return ()=>listeners.forEach(fn=>fn());
 }
 """
