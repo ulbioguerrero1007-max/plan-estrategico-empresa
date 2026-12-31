@@ -62,6 +62,31 @@ class WorkMemoryTests(unittest.TestCase):
         self.assertEqual(relations[0]["estado"], "sin_coincidencia_textual")
         self.assertEqual(relations[0]["coincidencias"], [])
 
+    def test_activity_link_and_progress_status(self):
+        _, memory = procesar_comando_memoria("guardar objetivo: Mejorar ventas", [])
+        item_id = memory[0]["id"]
+        answer, updated = procesar_comando_memoria(
+            f"vincular memoria: {item_id} a actividad: Revisar cartera comercial", memory
+        )
+        self.assertIn("no confirma ejecución", answer)
+        self.assertEqual(updated[0]["estado_seguimiento"], "en_progreso")
+        self.assertEqual(updated[0]["actividades_vinculadas"], ["Revisar cartera comercial"])
+
+    def test_user_declared_closure_is_not_verified(self):
+        _, memory = procesar_comando_memoria("guardar pendiente: Revisar indicadores", [])
+        item_id = memory[0]["id"]
+        answer, updated = procesar_comando_memoria(f"marcar atendido: {item_id}", memory)
+        self.assertIn("no se considera verificado", answer)
+        self.assertEqual(updated[0]["estado_seguimiento"], "cierre_declarado")
+
+    def test_tracking_summary_explains_declared_status(self):
+        _, memory = procesar_comando_memoria("guardar pendiente: Revisar costos", [])
+        item_id = memory[0]["id"]
+        _, memory = procesar_comando_memoria(f"marcar atendido: {item_id}", memory)
+        answer, _ = procesar_comando_memoria("ver seguimiento", memory)
+        self.assertIn("Cierre declarado por el usuario", answer)
+        self.assertIn("no verificado automáticamente", answer)
+
     def test_unrecognized_text_is_not_intercepted(self):
         answer, memory = procesar_comando_memoria("¿Qué priorizo?", [])
         self.assertIsNone(answer)
