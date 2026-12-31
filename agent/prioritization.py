@@ -85,11 +85,10 @@ def priorizar_observaciones(observaciones, limite=3, page_key=None):
         ordenadas.append(copia)
     ordenadas.sort(
         key=lambda x: (
-            x["prioridad"],
+            -x["prioridad"],
             ORDEN_ETAPAS.get(x["etapa_estrategica"], 5),
-            x.get("impacto", 0),
-            x.get("urgencia", 0),
-        ),
-        reverse=True,
+            -x.get("impacto", 0),
+            -x.get("urgencia", 0),
+        )
     )
     return ordenadas[:max(0, int(limite))]
