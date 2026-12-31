@@ -140,7 +140,7 @@ def obtener_historial_director(empresa_id, usuario_id, limite=30):
         return []
     respuesta = (
         supabase.table("director_historial").select(
-            "id,hallazgo_id,titulo,detalle,evidencia,recomendacion,modulo,severidad,confianza,estado,primera_deteccion,ultima_deteccion"
+            "id,huella,hallazgo_id,titulo,detalle,evidencia,recomendacion,modulo,severidad,confianza,estado,primera_deteccion,ultima_deteccion"
         ).eq("empresa_id", str(empresa_id)).eq("usuario_id", str(usuario_id))
         .order("ultima_deteccion", desc=True).limit(max(1, min(int(limite), 100))).execute()
     )
@@ -153,8 +153,11 @@ def actualizar_estado_historial_director(empresa_id, usuario_id, registro_id, es
         raise ValueError("Estado de seguimiento no permitido.")
     if not (supabase and empresa_id and usuario_id and registro_id):
         raise RuntimeError("No hay contexto suficiente para actualizar el historial.")
+    from datetime import datetime, timezone
     respuesta = (
-        supabase.table("director_historial").update({"estado": estado})
+        supabase.table("director_historial").update({
+            "estado": estado, "actualizado_en": datetime.now(timezone.utc).isoformat()
+        })
         .eq("id", str(registro_id)).eq("empresa_id", str(empresa_id))
         .eq("usuario_id", str(usuario_id)).select("id,estado").execute()
     )
