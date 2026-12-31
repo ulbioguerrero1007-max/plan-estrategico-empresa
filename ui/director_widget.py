@@ -97,10 +97,10 @@ export default function(component) {
   root.querySelector("#ep-toast-message").textContent=data?.suggestion||"Tengo una observación sobre esta pantalla.";
   panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;
   (data?.suggestions||[]).slice(0,3).forEach(item=>{const b=document.createElement("button");b.className="ep-suggestion";b.type="button";b.textContent=item.label;listen(b,"click",()=>setTriggerValue("send",item.prompt));suggestions.appendChild(b);});
-  if(data?.pending){pending.hidden=false;const t=document.createElement("div");t.className="ep-pending-title";t.textContent=data.pending.title||"Propuesta pendiente";const d=document.createElement("div");d.textContent=data.pending.summary||"Revisa la propuesta antes de aplicarla.";pending.append(t,d);if(data.can_edit){const a=document.createElement("div");a.className="ep-pending-actions";const yes=document.createElement("button"),no=document.createElement("button");yes.type=no.type="button";yes.textContent="Aprobar propuesta";no.textContent="Descartar";listen(yes,"click",()=>setTriggerValue("approve",true));listen(no,"click",()=>setTriggerValue("reject",true));a.append(yes,no);pending.append(a);}else{const note=document.createElement("div");note.textContent="Tu permiso es de lectura; puedes revisar, pero no aprobar.";pending.append(note);}}else{pending.hidden=true;}
+  if(data?.pending){pending.hidden=false;const t=document.createElement("div");t.className="ep-pending-title";t.textContent=data.pending.title||"Propuesta pendiente";const d=document.createElement("div");d.textContent=data.pending.summary||"Revisa la propuesta antes de aplicarla.";pending.append(t,d);const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Ver detalles de la propuesta";const pre=document.createElement("pre");pre.textContent=data.pending.details||"Sin detalles adicionales.";pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.fontSize="10px";details.append(summary,pre);pending.append(details);if(data.can_edit){const a=document.createElement("div");a.className="ep-pending-actions";const yes=document.createElement("button"),no=document.createElement("button");yes.type=no.type="button";yes.textContent="Aprobar propuesta";no.textContent="Descartar";listen(yes,"click",()=>setTriggerValue("approve",true));listen(no,"click",()=>setTriggerValue("reject",true));a.append(yes,no);pending.append(a);}else{const note=document.createElement("div");note.textContent="Tu permiso es de lectura; puedes revisar, pero no aprobar.";pending.append(note);}}else{pending.hidden=true;}
   listen(orb,"click",()=>setOpen(true));
   listen(root.querySelector("#ep-director-minimize"),"click",()=>setOpen(false));
-  listen(root.querySelector("#ep-toast-close"),"click",()=>{toast.hidden=true;});
+  listen(root.querySelector("#ep-toast-close"),"click",()=>{toast.hidden=true;if(data?.dismiss_id)setTriggerValue("dismiss",data.dismiss_id);});
   listen(root.querySelector("#ep-director-clear"),"click",()=>setTriggerValue("clear",true));
   listen(root.querySelector("#ep-director-form"),"submit",e=>{e.preventDefault();const v=input.value.trim();if(v){setTriggerValue("send",v);input.value="";}});
   let dragging=false,sx=0,sy=0,ox=0,oy=0;
@@ -127,7 +127,7 @@ def render_director_component(data, key):
         on_send_change=lambda: None,
         on_approve_change=lambda: None,
         on_reject_change=lambda: None,
-        on_clear_change=lambda: None,
+        on_clear_change=lambda: None,\n        on_dismiss_change=lambda: None,
         width="stretch",
         height=1,
     )
