@@ -62,7 +62,6 @@ def render_dashboard():
     # 1. CARGA DE TODOS LOS DATOS DISPONIBLES
     # ============================================================
     
-    @st.cache_data(ttl=300)
     def cargar_todos_los_datos(empresa_id):
         datos = {}
         datos['empresa'] = get_datos_empresa(empresa_id)
