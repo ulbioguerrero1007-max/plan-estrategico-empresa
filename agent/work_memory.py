@@ -16,7 +16,7 @@ LABELS = {
 }
 
 
-def procesar_comando_memoria(query, memoria):
+def procesar_comando_memoria(query, memoria, evidencia_operativa=None):
     """Procesa comandos explícitos; devuelve (respuesta, memoria_actualizada).
 
     Si el texto no es un comando de memoria reconocido, la respuesta es None.
@@ -83,6 +83,13 @@ def procesar_comando_memoria(query, memoria):
                 lines.append(f"  Actividad vinculada: {activity}")
             if item.get("estado_seguimiento") == "cierre_declarado":
                 lines.append("  Cierre declarado; no verificado automáticamente.")
+            evidence_item = next((entry for entry in (evidencia_operativa or []) if entry.get("id") == str(item.get("id") or "")), None)
+            for evidence in (evidence_item or {}).get("actividades", []):
+                lines.append(f"  Evidencia: {evidence.get('actividad')} — {evidence.get('mensaje')}")
+                if evidence.get("estado") == "registrada_en_operativizacion":
+                    owner_state = "Sí" if evidence.get("responsable_registrado") else "No"
+                    deadline_state = "Sí" if evidence.get("plazo_registrado") else "No"
+                    lines.append(f"    Responsable registrado: {owner_state}; plazo registrado: {deadline_state}.")
         return "\n".join(lines), items
 
     link = re.match(r"^vincular memoria: ([A-Z0-9]{6}) a actividad: (.+)$", text, flags=re.IGNORECASE | re.DOTALL)
@@ -189,3 +196,56 @@ def relacionar_memoria_diagnostico(memoria, hallazgos, limite=8):
             "estado": "coincidencia_textual" if matches else "sin_coincidencia_textual",
         })
     return relations
+
+
+def evaluar_evidencia_operativa(memoria, registros, disponible=True):
+    """Contrasta actividades declaradas con filas reales de operativizacion.
+
+    Confirma existencia y campos registrados, nunca ejecución ni cumplimiento.
+    """
+    if not disponible:
+        return [
+            {"id": str(item.get("id") or ""), "actividades": [
+                {"actividad": str(activity)[:500], "estado": "fuente_no_disponible",
+                 "mensaje": "No fue posible consultar la tabla operativizacion."}
+                for activity in item.get("actividades_vinculadas", [])[:5]
+            ]}
+            for item in (memoria or []) if isinstance(item, dict)
+        ]
+
+    def normalize(value):
+        value = unicodedata.normalize("NFKD", str(value or "").casefold())
+        return " ".join("".join(ch for ch in value if not unicodedata.combining(ch)).split())
+
+    rows = [row for row in (registros or []) if isinstance(row, dict)]
+    results = []
+    for item in (memoria or []):
+        if not isinstance(item, dict):
+            continue
+        activity_results = []
+        for activity in item.get("actividades_vinculadas", [])[:5]:
+            target = normalize(activity)
+            matches = [row for row in rows if target and normalize(row.get("descripcion_actividad")) == target]
+            if not matches:
+                activity_results.append({
+                    "actividad": str(activity)[:500],
+                    "estado": "sin_registro_coincidente",
+                    "mensaje": "No se encontró una descripción idéntica en la tabla operativizacion consultada.",
+                })
+                continue
+            row = matches[0]
+            owner = str(row.get("responsable") or "").strip()
+            deadline = str(row.get("plazo") or "").strip()
+            activity_results.append({
+                "actividad": str(activity)[:500],
+                "estado": "registrada_en_operativizacion",
+                "mensaje": "Coincidencia exacta encontrada en la tabla operativizacion.",
+                "responsable_registrado": bool(owner),
+                "plazo_registrado": bool(deadline),
+                "responsable": owner[:160] if owner else None,
+                "plazo": deadline[:120] if deadline else None,
+                "estrategia": str(row.get("estrategia_nombre") or "")[:200],
+                "plan": str(row.get("plan_asignado") or "")[:100],
+            })
+        results.append({"id": str(item.get("id") or ""), "actividades": activity_results})
+    return results
