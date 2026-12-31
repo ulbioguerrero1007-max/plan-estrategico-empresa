@@ -32,7 +32,7 @@ jobs:
 
       - name: Probar aprendizaje adaptativo del Director
         run: python -m unittest discover -s tests -p "test_learning.py" -v
-
+\n      - name: Probar continuidad de trabajo local\n        run: python -m unittest discover -s tests -p "test_work_memory.py" -v\n
       - name: Probar inteligencia evolutiva
         run: python -m unittest discover -s tests -p "test_evolution.py" -v
 
