@@ -9,6 +9,7 @@ from services.supabase_service import supabase
 from agent.observations import detectar_observaciones
 from agent.prioritization import priorizar_observaciones
 from agent.recommendation_engine import generar_recomendaciones
+from agent.executive_diagnosis import construir_diagnostico_ejecutivo
 from ui.director_widget import render_director_component
 
 
@@ -138,12 +139,15 @@ def render_asistente_guia(
     open_key = _scope_key(user_id, empresa_id, "global", "open")
 
     module = screen_context.get("modulo", "Centro Estratégico")
+    diagnosis = construir_diagnostico_ejecutivo(screen_context, porcentaje)
     welcome = (
-        f"Estoy revisando {empresa_nombre} desde el perfil {perfil_vista}. "
-        f"El avance registrado del plan es {porcentaje}%. "
-        "Puedo ayudarte a interpretar esta pantalla y preparar propuestas."
+        f"Estoy revisando {empresa_nombre} desde el perfil {perfil_vista}.\\n"
+        + diagnosis["texto"]
+        + "\\n\\nPuedo ayudarte a profundizar en cualquiera de estas prioridades."
     )
     st.session_state.setdefault(chat_key, [{"role": "assistant", "content": welcome}])
+    if not any(item.get("role") == "user" for item in st.session_state[chat_key]):
+        st.session_state[chat_key][0] = {"role": "assistant", "content": welcome}
     st.session_state.setdefault(position_key, None)
     st.session_state.setdefault(open_key, False)
 
@@ -155,12 +159,14 @@ def render_asistente_guia(
     first_recommendation = recommendations[0] if recommendations else None
     suggestion_text = (
         str(first_recommendation.get("recomendacion") or first_recommendation.get("detalle") or "")
-        if first_recommendation else ""
+        if first_recommendation else diagnosis["titular"]
     )
-    quick_questions = screen_context.get("preguntas_rapidas") or [
+    quick_questions = [
+        ("Diagnóstico ejecutivo", "Prepara un diagnóstico ejecutivo actualizado del plan. Expón el estado general, las tres prioridades principales, sus evidencias y las limitaciones de los datos. No inventes indicadores ni porcentajes."),
+    ] + (screen_context.get("preguntas_rapidas") or [
         ("¿Qué hago ahora?", "¿Qué debería priorizar en esta pantalla y por qué?"),
         ("Detectar mejoras", "Analiza los datos de este módulo y señala oportunidades de mejora."),
-    ]
+    ])
     pending_action = st.session_state.get(pending_key)
     pending_view = None
     if isinstance(pending_action, dict):
