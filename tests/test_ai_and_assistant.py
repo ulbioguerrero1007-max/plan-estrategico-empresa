@@ -91,5 +91,38 @@ class TestAIAndAssistant(unittest.TestCase):
             ua._aplicar_accion_aprobada(1, {"tipo": "borrar_todo", "datos": {}}, puede_editar=True)
 
 
+    def test_contexto_del_chat_se_aisla_por_usuario_empresa_y_pantalla(self):
+        base = ua._scope_key("user-1", "company-1", "diagnostico", "chat")
+        self.assertEqual(
+            base, ua._scope_key("user-1", "company-1", "diagnostico", "chat")
+        )
+        self.assertNotEqual(
+            base, ua._scope_key("user-2", "company-1", "diagnostico", "chat")
+        )
+        self.assertNotEqual(
+            base, ua._scope_key("user-1", "company-2", "diagnostico", "chat")
+        )
+        self.assertNotEqual(
+            base, ua._scope_key("user-1", "company-1", "finanzas", "chat")
+        )
+
+    def test_clave_de_posicion_es_compartida_entre_pantallas_de_una_empresa(self):
+        position_a = ua._scope_key("user-1", "company-1", "global", "position")
+        position_b = ua._scope_key("user-1", "company-1", "global", "position")
+        other_user = ua._scope_key("user-2", "company-1", "global", "position")
+        self.assertEqual(position_a, position_b)
+        self.assertNotEqual(position_a, other_user)
+
+    def test_recomendaciones_no_interrumpen_la_interfaz_si_falla_el_motor(self):
+        original = ua.detectar_observaciones
+        try:
+            ua.detectar_observaciones = lambda context: (_ for _ in ()).throw(
+                RuntimeError("fallo de lectura")
+            )
+            self.assertEqual(ua._get_recommendations({}), [])
+        finally:
+            ua.detectar_observaciones = original
+
+
 if __name__ == "__main__":
     unittest.main()
