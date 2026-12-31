@@ -18,7 +18,7 @@ HTML = """
       <summary id="ep-director-memory-summary">Continuidad de trabajo · sesión</summary>
       <div class="ep-director-memory-list" id="ep-director-memory-list"></div>
       <div class="ep-director-memory-links" id="ep-director-memory-links"></div>
-      <p>Registra con: <code>guardar objetivo: …</code>, <code>guardar decisión: …</code> o <code>guardar pendiente: …</code>. Para cerrar uno: <code>cerrar memoria: ID</code>; para borrar todo: <code>limpiar memoria</code>.</p>
+      <p>Registra: <code>guardar objetivo: …</code>, <code>guardar decisión: …</code> o <code>guardar pendiente: …</code>. Vincula: <code>vincular memoria: ID a actividad: …</code>. Estado: <code>marcar en progreso: ID</code> o <code>marcar atendido: ID</code>. Consulta: <code>ver seguimiento</code>. El cierre es declarado, no verificado. Elimina: <code>cerrar memoria: ID</code>; borra todo: <code>limpiar memoria</code>.</p>
     </details>
     <div class="ep-director-messages" id="ep-director-messages" role="log" aria-live="polite"></div>
     <div class="ep-director-suggestions" id="ep-director-suggestions"></div>
@@ -127,7 +127,16 @@ export default function(component) {
     card.className="ep-memory-item";
     label.textContent=(item.label||"Nota declarada")+" · "+(item.id||"");
     body.textContent=String(item.text||"");
-    card.append(label,body);memoryList.appendChild(card);
+    const status=document.createElement("small");
+    const statusLabels={registrado:"Registrado",en_progreso:"En progreso",cierre_declarado:"Cierre declarado · no verificado"};
+    status.textContent="Estado: "+(statusLabels[item.estado_seguimiento]||"Registrado");
+    status.style.display="block";status.style.marginTop="4px";status.style.color="#829492";
+    card.append(label,body,status);
+    (item.actividades_vinculadas||[]).slice(0,5).forEach(activity=>{
+      const linked=document.createElement("small");linked.textContent="Actividad: "+String(activity);
+      linked.style.display="block";linked.style.marginTop="3px";linked.style.color="#58736f";card.appendChild(linked);
+    });
+    memoryList.appendChild(card);
   });
   if(!workMemory.length){
     const empty=document.createElement("div");empty.textContent="Aún no hay objetivos, decisiones ni pendientes guardados en esta sesión.";memoryList.appendChild(empty);
