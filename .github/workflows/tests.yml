@@ -33,6 +33,9 @@ jobs:
       - name: Probar aprendizaje adaptativo del Director
         run: python -m unittest discover -s tests -p "test_learning.py" -v
 
+      - name: Probar inteligencia evolutiva
+        run: python -m unittest discover -s tests -p "test_evolution.py" -v
+
       - name: Probar IA y asistente
         run: python -m unittest discover -s tests -p "test_ai_and_assistant.py" -v
 
