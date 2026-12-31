@@ -12,6 +12,7 @@ from agent.prioritization import priorizar_observaciones
 from agent.recommendation_engine import generar_recomendaciones
 from agent.learning import construir_perfil_aprendizaje, enriquecer_recomendaciones
 from agent.executive_diagnosis import construir_diagnostico_ejecutivo
+from agent.work_memory import procesar_comando_memoria
 from ui.director_widget import render_director_component
 
 
@@ -165,6 +166,8 @@ def render_asistente_guia(
     dismissed_key = _scope_key(user_id, empresa_id, page_key, "dismissed")
     position_key = _scope_key(user_id, empresa_id, "global", "position")
     open_key = _scope_key(user_id, empresa_id, "global", "open")
+    memory_key = _scope_key(user_id, empresa_id, "global", "work_memory")
+    st.session_state.setdefault(memory_key, [])
 
     module = screen_context.get("modulo", "Centro Estratégico")
     diagnosis = construir_diagnostico_ejecutivo(screen_context, porcentaje)
@@ -261,6 +264,7 @@ def render_asistente_guia(
             "diagnosis_status": str(diagnosis.get("estado") or "Estado no disponible"),
             "dismiss_id": first_recommendation.get("id") if first_recommendation else None,
             "messages": st.session_state[chat_key][-18:],
+            "work_memory": st.session_state[memory_key][-8:],
             "suggestions": [
                 {"label": str(label)[:45], "prompt": str(prompt)[:1000]}
                 for label, prompt in quick_questions[:3]
@@ -325,6 +329,17 @@ def render_asistente_guia(
     if isinstance(query, str) and query.strip():
         query = query.strip()[:3000]
         st.session_state[chat_key].append({"role": "user", "content": query})
+        memory_answer, updated_memory = procesar_comando_memoria(
+            query, st.session_state[memory_key]
+        )
+        if memory_answer is not None:
+            st.session_state[memory_key] = updated_memory
+            st.session_state[chat_key].append({
+                "role": "assistant", "content": memory_answer
+            })
+            st.session_state[chat_key] = st.session_state[chat_key][-30:]
+            st.session_state[open_key] = True
+            st.rerun()
         try:
             normalized_query = query.strip()
             if normalized_query.lower() in {"seguimiento", "ver historial", "historial", "consultar seguimiento"}:
