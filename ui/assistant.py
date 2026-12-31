@@ -1,3 +1,6 @@
+"""Lógica y orquestación del Director Virtual; la presentación vive en director_widget.py."""
+import hashlib
+
 import streamlit as st
 
 from services.ai_service import consultar_director_virtual
@@ -5,6 +8,7 @@ from services.supabase_service import supabase
 from agent.observations import detectar_observaciones
 from agent.prioritization import priorizar_observaciones
 from agent.recommendation_engine import generar_recomendaciones
+from ui.director_widget import render_director_component
 
 
 def _aplicar_accion_aprobada(empresa_id, accion, puede_editar=False):
@@ -70,6 +74,22 @@ def _aplicar_accion_aprobada(empresa_id, accion, puede_editar=False):
     raise ValueError(f"Tipo de acción no soportado: {tipo}")
 
 
+def _scope_key(user_id, empresa_id, page_key, kind):
+    raw = f"{user_id}|{empresa_id}|{page_key}|{kind}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
+    return f"ep_director_{kind}_{digest}"
+
+
+def _get_recommendations(screen_context):
+    """Obtiene recomendaciones deterministas; nunca llama al modelo para dibujar la mascota."""
+    try:
+        observations = detectar_observaciones(screen_context or {})
+        observations = priorizar_observaciones(observations, limite=5)
+        return generar_recomendaciones(observations, limite=3)
+    except Exception:
+        return []
+
+
 def render_asistente_guia(
     empresa_id,
     empresa_nombre,
@@ -78,186 +98,139 @@ def render_asistente_guia(
     puede_editar=True,
     perfil_vista="Empresario",
     screen_context=None,
+    user_id=None,
 ):
-    """Panel contextual del Director Virtual integrado en el espacio de trabajo."""
-    chat_key = f"guia_chat_{empresa_id}"
-    pending_key = f"director_pending_{empresa_id}"
+    """Monta el Director flotante y procesa eventos en el backend Python."""
     screen_context = screen_context or {}
+    page_key = screen_context.get("page_key", "centro")
+    user_id = str(user_id or "usuario-sesion")
+    chat_key = _scope_key(user_id, empresa_id, page_key, "chat")
+    pending_key = _scope_key(user_id, empresa_id, page_key, "pending")
+    dismissed_key = _scope_key(user_id, empresa_id, page_key, "dismissed")
+    position_key = _scope_key(user_id, empresa_id, "global", "position")
+    open_key = _scope_key(user_id, empresa_id, "global", "open")
 
-    modulo_actual = screen_context.get("modulo", "Centro Estratégico")
-    tablas_contexto = screen_context.get("datos_pantalla", {})
-    total_registros = sum(
-        int(info.get("registros", 0))
-        for info in tablas_contexto.values()
-        if isinstance(info, dict)
+    module = screen_context.get("modulo", "Centro Estratégico")
+    welcome = (
+        f"Estoy revisando {empresa_nombre} desde el perfil {perfil_vista}. "
+        f"El avance registrado del plan es {porcentaje}%. "
+        "Puedo ayudarte a interpretar esta pantalla y preparar propuestas."
     )
+    st.session_state.setdefault(chat_key, [{"role": "assistant", "content": welcome}])
+    st.session_state.setdefault(position_key, {"x": 0, "y": 0})
+    st.session_state.setdefault(open_key, False)
 
-    mensaje_bienvenida = {
-        "role": "assistant",
-        "content": (
-            f"Estoy revisando **{empresa_nombre}** desde el perfil **{perfil_vista}**. "
-            f"El avance registrado del plan es **{porcentaje}%**. "
-            "Puedo ayudarte a interpretar esta pantalla y preparar propuestas."
-        ),
-    }
-    if chat_key not in st.session_state:
-        st.session_state[chat_key] = [mensaje_bienvenida]
-
-    st.markdown("### 🧭 Director Virtual")
-    st.caption(f"Contexto: **{modulo_actual}** · {total_registros} registros consultados")
-    st.caption("Las propuestas que modifican información requieren tu aprobación.")
-
-    st.markdown("**Prioridad de trabajo**")
-    st.info(siguiente_paso or "Revisa los resultados y define el siguiente objetivo.")
-
-    # El motor local detecta hechos verificables sin llamar a Gemini en cada rerun.
-    observaciones = detectar_observaciones(screen_context)
-    observaciones = priorizar_observaciones(observaciones, limite=5)
-    recomendaciones = generar_recomendaciones(observaciones, limite=3)
-    dismissed_key = f"director_dismissed_{empresa_id}_{screen_context.get('page_key', 'centro')}"
-    descartadas = set(st.session_state.get(dismissed_key, []))
-    recomendaciones_visibles = [
-        item for item in recomendaciones if item["id"] not in descartadas
+    dismissed = set(st.session_state.get(dismissed_key, []))
+    recommendations = [
+        item for item in _get_recommendations(screen_context)
+        if item.get("id") not in dismissed
     ]
-
-    st.markdown("**Observaciones y recomendaciones**")
-    if recomendaciones_visibles:
-        for item in recomendaciones_visibles:
-            nivel = item.get("severidad", "media")
-            with st.container(border=True):
-                st.caption(
-                    f"{'Prioridad alta' if nivel == 'alta' else 'Prioridad media'}"
-                    f" · {item.get('modulo', modulo_actual)}"
-                    f" · Puntuación {item.get('prioridad', 0)}"
-                )
-                st.markdown(f"**{item['titulo']}**")
-                st.write(item["detalle"])
-                st.info(item["recomendacion"])
-                st.caption(item["explicacion"])
-                if st.button(
-                    "Descartar por ahora",
-                    key=f"director_dismiss_{empresa_id}_{screen_context.get('page_key', 'centro')}_{item['id']}",
-                ):
-                    descartadas.add(item["id"])
-                    st.session_state[dismissed_key] = sorted(descartadas)
-                    st.rerun()
-    else:
-        st.success(
-            "No hay observaciones prioritarias nuevas en los datos consultados. "
-            "Puedes pedir un análisis más profundo en la conversación."
-        )
-
-    accion_pendiente = st.session_state.get(pending_key)
-    if accion_pendiente:
-        st.warning(
-            f"**Propuesta pendiente:** "
-            f"{accion_pendiente.get('titulo', 'Cambio propuesto')}"
-        )
-        st.write(accion_pendiente.get("resumen", ""))
-        with st.expander("Revisar detalles"):
-            st.json(accion_pendiente.get("datos", {}))
-
-        if puede_editar:
-            col_aprobar, col_rechazar = st.columns(2)
-            with col_aprobar:
-                if st.button(
-                    "Aprobar",
-                    key=f"director_approve_{empresa_id}",
-                    type="primary",
-                    use_container_width=True,
-                ):
-                    try:
-                        mensaje = _aplicar_accion_aprobada(
-                            empresa_id, accion_pendiente, puede_editar=puede_editar
-                        )
-                        st.session_state.pop(pending_key, None)
-                        st.success(mensaje)
-                        st.rerun()
-                    except Exception as exc:
-                        st.error(f"No se pudo aplicar la propuesta: {exc}")
-            with col_rechazar:
-                if st.button(
-                    "Descartar",
-                    key=f"director_reject_{empresa_id}",
-                    use_container_width=True,
-                ):
-                    st.session_state.pop(pending_key, None)
-                    st.rerun()
-        else:
-            st.caption("Tu permiso es de lectura: puedes revisar, pero no aprobar cambios.")
-
-    st.markdown("**Conversación**")
-    for mensaje in st.session_state[chat_key][-6:]:
-        with st.chat_message(mensaje["role"]):
-            st.markdown(mensaje["content"])
-
-    preguntas_rapidas = screen_context.get("preguntas_rapidas") or [
+    first_recommendation = recommendations[0] if recommendations else None
+    suggestion_text = (
+        str(first_recommendation.get("recomendacion") or first_recommendation.get("detalle") or "")
+        if first_recommendation else ""
+    )
+    quick_questions = screen_context.get("preguntas_rapidas") or [
         ("¿Qué hago ahora?", "¿Qué debería priorizar en esta pantalla y por qué?"),
         ("Detectar mejoras", "Analiza los datos de este módulo y señala oportunidades de mejora."),
     ]
-    st.markdown("**Preguntas sugeridas**")
-    pregunta_seleccionada = None
-    for idx, (etiqueta, consulta_sugerida) in enumerate(preguntas_rapidas[:4]):
-        if st.button(
-            etiqueta,
-            key=f"director_quick_{empresa_id}_{modulo_actual}_{idx}",
-            use_container_width=True,
-        ):
-            pregunta_seleccionada = consulta_sugerida
+    pending_action = st.session_state.get(pending_key)
+    pending_view = None
+    if isinstance(pending_action, dict):
+        pending_view = {
+            "title": str(pending_action.get("titulo") or "Propuesta pendiente")[:160],
+            "summary": str(pending_action.get("resumen") or "Revisa los detalles antes de aprobar.")[:500],
+        }
 
-    with st.form(key=f"director_form_{empresa_id}", clear_on_submit=True):
-        pregunta_libre = st.text_input(
-            "Consulta al Director",
-            placeholder="Pregunta sobre este módulo o tu plan...",
-        )
-        enviar = st.form_submit_button(
-            "Enviar consulta",
-            type="primary",
-            use_container_width=True,
-        )
-
-    consulta = pregunta_seleccionada or (
-        pregunta_libre.strip() if enviar and pregunta_libre.strip() else None
+    component_key = "ep_director_floating_component"
+    result = render_director_component(
+        {
+            "company": str(empresa_nombre or "Empresa"),
+            "module": str(module),
+            "progress": int(porcentaje or 0),
+            "suggestion": suggestion_text,
+            "messages": st.session_state[chat_key][-18:],
+            "suggestions": [
+                {"label": str(label)[:45], "prompt": str(prompt)[:1000]}
+                for label, prompt in quick_questions[:3]
+            ],
+            "pending": pending_view,
+            "can_edit": bool(puede_editar),
+            "position": st.session_state[position_key],
+            "open": st.session_state[open_key],
+        },
+        key=component_key,
     )
-    if consulta:
-        st.session_state[chat_key].append(
-            {"role": "user", "content": consulta}
-        )
-        try:
-            with st.spinner("Analizando el contexto de tu empresa..."):
-                resultado = consultar_director_virtual(
-                    consulta,
-                    empresa_id,
-                    porcentaje,
-                    siguiente_paso,
-                    st.session_state[chat_key],
-                    perfil_vista=perfil_vista,
-                    screen_context=screen_context,
-                )
-            respuesta = (
-                resultado.get("respuesta")
-                or "No se recibió una respuesta del Director Virtual."
-            )
-            st.session_state[chat_key].append(
-                {"role": "assistant", "content": respuesta}
-            )
-            accion = resultado.get("accion_propuesta")
-            if isinstance(accion, dict) and accion.get("tipo"):
-                st.session_state[pending_key] = accion
-        except Exception as exc:
-            st.session_state[chat_key].append(
-                {
-                    "role": "assistant",
-                    "content": f"No pude completar la consulta: {exc}",
-                }
-            )
+
+    if getattr(result, "position", None):
+        position = result.position
+        if isinstance(position, dict) and "x" in position and "y" in position:
+            st.session_state[position_key] = {
+                "x": max(0, min(float(position["x"]), 10000)),
+                "y": max(0, min(float(position["y"]), 10000)),
+            }
+    if getattr(result, "open", None) is not None:
+        st.session_state[open_key] = bool(result.open)
+
+    clear_event = getattr(result, "clear", None)
+    if clear_event:
+        st.session_state[chat_key] = [{"role": "assistant", "content": welcome}]
+        st.session_state.pop(pending_key, None)
         st.rerun()
 
-    if st.button(
-        "Limpiar conversación",
-        key=f"director_clear_{empresa_id}",
-        use_container_width=True,
-    ):
-        st.session_state[chat_key] = [mensaje_bienvenida]
+    reject_event = getattr(result, "reject", None)
+    if reject_event:
         st.session_state.pop(pending_key, None)
+        st.rerun()
+
+    approve_event = getattr(result, "approve", None)
+    if approve_event:
+        if not puede_editar:
+            st.session_state[chat_key].append({
+                "role": "assistant",
+                "content": "Tu permiso actual es de lectura. No puedo aplicar cambios desde este perfil.",
+            })
+        elif pending_action:
+            try:
+                message = _aplicar_accion_aprobada(
+                    empresa_id, pending_action, puede_editar=puede_editar
+                )
+                st.session_state[chat_key].append({"role": "assistant", "content": message})
+                st.session_state.pop(pending_key, None)
+            except Exception as exc:
+                st.session_state[chat_key].append({
+                    "role": "assistant",
+                    "content": f"No se pudo aplicar la propuesta: {exc}",
+                })
+        st.rerun()
+
+    query = getattr(result, "send", None)
+    if isinstance(query, str) and query.strip():
+        query = query.strip()[:3000]
+        st.session_state[chat_key].append({"role": "user", "content": query})
+        try:
+            response = consultar_director_virtual(
+                query,
+                empresa_id,
+                porcentaje,
+                siguiente_paso,
+                st.session_state[chat_key],
+                perfil_vista=perfil_vista,
+                screen_context=screen_context,
+            )
+            answer = (
+                response.get("respuesta")
+                if isinstance(response, dict) else None
+            ) or "No se recibió una respuesta del Director Virtual."
+            st.session_state[chat_key].append({"role": "assistant", "content": str(answer)})
+            proposed_action = response.get("accion_propuesta") if isinstance(response, dict) else None
+            if isinstance(proposed_action, dict) and proposed_action.get("tipo"):
+                st.session_state[pending_key] = proposed_action
+        except Exception as exc:
+            st.session_state[chat_key].append({
+                "role": "assistant",
+                "content": f"No pude completar la consulta: {exc}",
+            })
+        st.session_state[chat_key] = st.session_state[chat_key][-30:]
+        st.session_state[open_key] = True
         st.rerun()
