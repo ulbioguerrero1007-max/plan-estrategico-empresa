@@ -18,42 +18,33 @@ import services.supabase_service as ss  # noqa: E402
 
 
 class TestSupabaseSafety(unittest.TestCase):
-    def test_reemplazar_filas_seguro_restaura_en_fallo(self):
-        store = [{"id": 1, "empresa_id": 99, "factor": "Original"}]
-        fail_first = [True]
+    def test_reemplazar_filas_seguro_usa_rpc_transaccional(self):
+        calls = []
 
-        class FakeQuery:
-            def __init__(self, op):
-                self.op = op
+        class FakeClient:
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(
+                    execute=lambda: types.SimpleNamespace(
+                        data={"registros_guardados": len(args["p_filas"])}
+                    )
+                )
 
-            def select(self, *a):
-                return self
+        ss.supabase = FakeClient()
+        filas = [{
+            "empresa_id": "empresa-1",
+            "tipo_matriz": "PEST",
+            "categoria": "Económico",
+            "factor": "Acceso a financiamiento",
+        }]
+        result = ss.reemplazar_filas_seguro(
+            "matrices", "empresa-1", filas, tipo_matriz="PEST"
+        )
+        self.assertEqual(result["registros_guardados"], 1)
+        self.assertEqual(calls[0][0], "reemplazar_filas_empresa_seguro")
+        self.assertEqual(calls[0][1]["p_tabla"], "matrices")
+        self.assertEqual(calls[0][1]["p_tipo_matriz"], "PEST")
 
-            def delete(self):
-                return FakeQuery("delete")
-
-            def insert(self, rows):
-                if fail_first[0]:
-                    fail_first[0] = False
-                    raise RuntimeError("Fallo simulado de red")
-                store.extend(rows)
-                return self
-
-            def eq(self, *a):
-                return self
-
-            def execute(self):
-                if self.op == "delete":
-                    store.clear()
-                return types.SimpleNamespace(data=list(store))
-
-        ss.supabase = types.SimpleNamespace(table=lambda _: FakeQuery("select"))
-
-        with self.assertRaises(RuntimeError):
-            ss.reemplazar_filas_seguro("matrices", 99, [{"empresa_id": 99, "factor": "Nuevo"}])
-
-        self.assertEqual(len(store), 1)
-        self.assertEqual(store[0]["factor"], "Original")
 
     def test_eliminar_empresa_segura_no_hace_borrados_parciales_si_falla_rpc(self):
         deleted_tables = []
