@@ -4,6 +4,7 @@ Los elementos se mantienen en la sesión de Streamlit y no se envían a proveedo
 externos ni se presentan como hechos verificados.
 """
 import re
+import unicodedata
 import uuid
 
 MAX_ITEMS = 12
@@ -81,3 +82,65 @@ def procesar_comando_memoria(query, memoria):
         return f"Elemento {item_id} retirado de la continuidad de esta sesión.", remaining
 
     return None, items
+
+
+
+_STOPWORDS = {
+    "para", "como", "desde", "hasta", "sobre", "entre", "donde", "cuando",
+    "porque", "esta", "este", "estos", "estas", "todo", "toda", "todos",
+    "todas", "algo", "cada", "hacer", "mejorar", "revisar", "definir",
+    "registrar", "guardar", "objetivo", "decision", "pendiente", "empresa",
+    "plan", "estrategico", "estrategia", "modulo", "sistema", "usuario",
+    "con", "sin", "del", "las", "los", "una", "uno", "unos", "unas",
+    "por", "que", "de", "la", "el", "y", "o", "en", "a", "un", "al",
+}
+
+
+def _tokens(text):
+    normalized = unicodedata.normalize("NFKD", str(text or "").lower())
+    normalized = "".join(char for char in normalized if not unicodedata.combining(char))
+    return {
+        token for token in re.findall(r"[a-z0-9]{3,}", normalized)
+        if token not in _STOPWORDS
+    }
+
+
+def relacionar_memoria_diagnostico(memoria, hallazgos, limite=8):
+    """Relaciona notas declaradas con hallazgos por coincidencia textual explicable.
+
+    No infiere causalidad ni valida resultados. Solo muestra términos compartidos
+    y mantiene visibles los elementos sin coincidencia.
+    """
+    findings = [
+        item for item in (hallazgos or [])
+        if isinstance(item, dict)
+    ]
+    relations = []
+    for note in [
+        item for item in (memoria or [])
+        if isinstance(item, dict)
+        and item.get("tipo") in LABELS
+        and isinstance(item.get("text"), str)
+    ][-max(0, int(limite)):]:
+        note_tokens = _tokens(note.get("text"))
+        matches = []
+        for finding in findings:
+            searchable = " ".join(str(finding.get(field) or "") for field in (
+                "titulo", "detalle", "evidencia", "recomendacion", "modulo"
+            ))
+            shared = sorted(note_tokens & _tokens(searchable))
+            if len(shared) >= 2 or any(len(token) >= 8 for token in shared):
+                matches.append({
+                    "titulo": str(finding.get("titulo") or finding.get("id") or "Hallazgo")[:140],
+                    "modulo": str(finding.get("modulo") or "Plan")[:80],
+                    "terminos": shared[:5],
+                    "id": str(finding.get("id") or ""),
+                })
+        relations.append({
+            "id": str(note.get("id") or ""),
+            "tipo": note.get("tipo"),
+            "texto": str(note.get("text") or "")[:500],
+            "coincidencias": matches[:3],
+            "estado": "coincidencia_textual" if matches else "sin_coincidencia_textual",
+        })
+    return relations
