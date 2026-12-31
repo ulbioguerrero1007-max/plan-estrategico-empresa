@@ -59,6 +59,8 @@ def _render_page_with_agent(page_key, render_fn):
             )
 
 def aplicacion_principal():
+    # Cache temporal por render: evita repetir lecturas entre progreso, pantalla y Director.
+    st.session_state["_ep_data_cache"] = {}
     with st.sidebar:
         st.header("♟️ Estratega Pro 2.0")
 
