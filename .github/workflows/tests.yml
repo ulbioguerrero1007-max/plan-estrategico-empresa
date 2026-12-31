@@ -29,3 +29,6 @@ jobs:
 
       - name: Probar motor proactivo del Director Virtual
         run: python -m unittest discover -s tests -p "test_agent_engine.py" -v
+
+      - name: Probar IA y asistente
+        run: python -m unittest discover -s tests -p "test_ai_and_assistant.py" -v
