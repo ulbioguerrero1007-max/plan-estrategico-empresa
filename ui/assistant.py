@@ -109,7 +109,9 @@ def _get_recommendations(screen_context):
     """Obtiene recomendaciones deterministas; nunca llama al modelo para dibujar la mascota."""
     try:
         observations = detectar_observaciones(screen_context or {})
-        observations = priorizar_observaciones(\n            observations, limite=5, page_key=(screen_context or {}).get("page_key")\n        )
+        observations = priorizar_observaciones(
+            observations, limite=5, page_key=(screen_context or {}).get("page_key")
+        )
         return generar_recomendaciones(observations, limite=3)
     except Exception:
         return []
