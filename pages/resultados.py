@@ -1,18 +1,16 @@
 """Espacio de análisis de resultados y entregables."""
 
-import streamlit as st
+from ui.theme import render_workspace_navigation
 
 from views.dashboard import render_dashboard
 from views.exportacion import render_exportacion
 
 
 def render():
-    seccion = st.radio(
-        "Área de resultados",
+    seccion = render_workspace_navigation(
+        "Resultados · Inteligencia y entregables",
         ["Dashboard BI", "Informes y exportación"],
-        horizontal=True,
         key="workspace_resultados_section",
-        label_visibility="collapsed",
     )
     st.session_state["_director_page_key"] = (
         "dashboard" if seccion == "Dashboard BI" else "exportacion"
