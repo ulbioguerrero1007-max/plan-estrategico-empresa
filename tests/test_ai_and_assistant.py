@@ -22,6 +22,7 @@ _install_mocks()
 
 from services.ai_service import _extraer_json_de_respuesta  # noqa: E402
 import ui.assistant as ua  # noqa: E402
+import ui.director_widget as dw  # noqa: E402
 
 
 class TestAIAndAssistant(unittest.TestCase):
@@ -135,6 +136,77 @@ class TestAIAndAssistant(unittest.TestCase):
             self.assertEqual(ua._get_recommendations({}), [])
         finally:
             ua.detectar_observaciones = original
+
+
+    def test_accion_no_se_reporta_exitosa_si_supabase_devuelve_otros_datos(self):
+        class FakeQuery:
+            def update(self, payload):
+                return self
+
+            def eq(self, *args):
+                return self
+
+            def select(self, *args):
+                return self
+
+            def single(self):
+                return self
+
+            def execute(self):
+                return types.SimpleNamespace(data={"id": 1, "mision": "Valor anterior"})
+
+        ua.supabase = types.SimpleNamespace(table=lambda name: FakeQuery())
+        with self.assertRaisesRegex(RuntimeError, "no confirmó la persistencia"):
+            ua._aplicar_accion_aprobada(
+                1,
+                {"tipo": "actualizar_cultura", "datos": {"mision": "Nueva misión"}},
+                puede_editar=True,
+            )
+
+    def test_componente_v2_registra_estados_y_eventos(self):
+        class FakeV2:
+            def __init__(self):
+                self.registration = None
+                self.mount_args = None
+
+            def component(self, name, **kwargs):
+                self.registration = (name, kwargs)
+
+                def mount(**mount_args):
+                    self.mount_args = mount_args
+                    default = mount_args.get("default", {})
+                    return types.SimpleNamespace(
+                        open=default.get("open"),
+                        position=default.get("position"),
+                        send=None,
+                        approve=None,
+                        reject=None,
+                        clear=None,
+                        dismiss=None,
+                    )
+
+                return mount
+
+        fake_v2 = FakeV2()
+        sys.modules["streamlit"].components = types.SimpleNamespace(v2=fake_v2)
+        dw._DIRECTOR_COMPONENT = None
+        result = dw.render_director_component(
+            {"open": False, "position": None, "messages": []},
+            key="test_director_component",
+        )
+
+        self.assertFalse(result.open)
+        self.assertEqual(fake_v2.registration[0], "estratega_pro.director_virtual")
+        self.assertTrue(fake_v2.registration[1]["isolate_styles"])
+        self.assertEqual(fake_v2.mount_args["width"], "stretch")
+        self.assertEqual(fake_v2.mount_args["height"], 1)
+        for event in ("open", "position", "send", "approve", "reject", "clear", "dismiss"):
+            self.assertIn(f"on_{event}_change", fake_v2.mount_args)
+        self.assertIn('setTriggerValue("send",v)', dw.JS)
+        self.assertIn('setStateValue("position",pos)', dw.JS)
+        self.assertIn("suppressOrbClick", dw.JS)
+        self.assertNotIn("supabase", dw.JS.lower())
+        dw._DIRECTOR_COMPONENT = None
 
 
 if __name__ == "__main__":
