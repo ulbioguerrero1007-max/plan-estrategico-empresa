@@ -65,9 +65,54 @@ def procesar_comando_memoria(query, memoria):
             "label": LABELS[kind],
             "text": value,
             "origen": "declarado_por_usuario",
+            "estado_seguimiento": "registrado",
+            "actividades_vinculadas": [],
         })
         items = items[-MAX_ITEMS:]
         return f"{LABELS[kind].capitalize()} guardado en esta sesión con código {item_id}. No se ha verificado su ejecución.", items
+
+    if lowered in {"ver seguimiento", "seguimiento memoria", "ver continuidad"}:
+        if not items:
+            return "No hay elementos en la continuidad de esta sesión.", items
+        labels = {"registrado": "Registrado", "en_progreso": "En progreso", "cierre_declarado": "Cierre declarado por el usuario"}
+        lines = ["SEGUIMIENTO DE CONTINUIDAD · SESIÓN"]
+        for item in items:
+            state = labels.get(item.get("estado_seguimiento", "registrado"), "Registrado")
+            lines.append(f"- {item.get('id')} · {item.get('tipo', 'nota').upper()} · {state}: {item.get('text', '')}")
+            for activity in item.get("actividades_vinculadas", [])[:5]:
+                lines.append(f"  Actividad vinculada: {activity}")
+            if item.get("estado_seguimiento") == "cierre_declarado":
+                lines.append("  Cierre declarado; no verificado automáticamente.")
+        return "\\n".join(lines), items
+
+    link = re.match(r"^vincular memoria: ([A-Z0-9]{6}) a actividad: (.+)$", text, flags=re.IGNORECASE | re.DOTALL)
+    if link:
+        item = next((x for x in items if str(x.get("id", "")).upper() == link.group(1).upper()), None)
+        activity = link.group(2).strip()
+        if not item:
+            return f"No encontré el código {link.group(1).upper()} en esta sesión.", items
+        if not activity or len(activity) > MAX_TEXT_LENGTH:
+            return f"La actividad debe tener entre 1 y {MAX_TEXT_LENGTH} caracteres.", items
+        linked = item.setdefault("actividades_vinculadas", [])
+        if activity.casefold() in {str(value).casefold() for value in linked}:
+            return "Esa actividad ya está vinculada a este elemento.", items
+        if len(linked) >= 5:
+            return "Este elemento ya tiene el máximo de cinco actividades vinculadas.", items
+        linked.append(activity)
+        if item.get("estado_seguimiento", "registrado") == "registrado":
+            item["estado_seguimiento"] = "en_progreso"
+        return "Actividad vinculada. El vínculo es declarado y no confirma ejecución.", items
+
+    status = re.match(r"^marcar (en progreso|atendido): ([A-Z0-9]{6})$", text, flags=re.IGNORECASE)
+    if status:
+        item = next((x for x in items if str(x.get("id", "")).upper() == status.group(2).upper()), None)
+        if not item:
+            return f"No encontré el código {status.group(2).upper()} en esta sesión.", items
+        if status.group(1).lower() == "en progreso":
+            item["estado_seguimiento"] = "en_progreso"
+            return f"Elemento {item['id']} marcado en progreso por declaración del usuario.", items
+        item["estado_seguimiento"] = "cierre_declarado"
+        return f"Elemento {item['id']} marcado como cierre declarado; no se considera verificado.", items
 
     close_match = re.match(
         r"^(?:cerrar|eliminar)\s+memoria\s*:\s*([A-Z0-9]{6})$",
