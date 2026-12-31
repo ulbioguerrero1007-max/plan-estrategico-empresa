@@ -1,6 +1,6 @@
 """Agrupa formulación, planes funcionales y cuadro de mando."""
 
-import streamlit as st
+from ui.theme import render_workspace_navigation
 
 from views.estrategia import render_estrategia as render_formulacion
 from views.planes import render_planes
@@ -8,12 +8,10 @@ from views.cmi import render_cmi
 
 
 def render():
-    seccion = st.radio(
-        "Área de estrategia",
+    seccion = render_workspace_navigation(
+        "Estrategia · Formulación y medición",
         ["Formulación", "Planes funcionales", "CMI e indicadores"],
-        horizontal=True,
         key="workspace_estrategia_section",
-        label_visibility="collapsed",
     )
     page_keys = {
         "Formulación": "estrategia",
