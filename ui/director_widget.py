@@ -180,13 +180,33 @@ export default function(component) {
   root.querySelector(".ep-toast-label").textContent=data?.priority_label||"DIRECTOR VIRTUAL";
   root.querySelector("#ep-toast-message").textContent=data?.suggestion||"Tengo una observación sobre esta pantalla.";
   panel.hidden=!opened;toast.hidden=opened||!data?.suggestion;
-  (data?.suggestions||[]).slice(0,3).forEach(item=>{const b=document.createElement("button");b.className="ep-suggestion";b.type="button";b.textContent=item.label;listen(b,"click",()=>setTriggerValue("send",item.prompt));suggestions.appendChild(b);});
+  let sending=false;
+  const dispatchPrompt=prompt=>{
+    const value=String(prompt||"").trim();
+    if(!value||sending)return;
+    sending=true;
+    suggestions.querySelectorAll("button").forEach(button=>{button.disabled=true;button.setAttribute("aria-disabled","true");});
+    const requestId=(window.crypto?.randomUUID?window.crypto.randomUUID():String(Date.now())+"-"+String(Math.random()).slice(2));
+    setTriggerValue("send",{request_id:requestId,prompt:value});
+  };
+  (data?.suggestions||[]).slice(0,3).forEach(item=>{const b=document.createElement("button");b.className="ep-suggestion";b.type="button";b.textContent=item.label;listen(b,"click",()=>dispatchPrompt(item.prompt));suggestions.appendChild(b);});
   if(data?.pending){pending.hidden=false;const t=document.createElement("div");t.className="ep-pending-title";t.textContent=data.pending.title||"Propuesta pendiente";const d=document.createElement("div");d.textContent=data.pending.summary||"Revisa la propuesta antes de aplicarla.";pending.append(t,d);const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Ver detalles de la propuesta";const pre=document.createElement("pre");pre.textContent=data.pending.details||"Sin detalles adicionales.";pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.fontSize="10px";details.append(summary,pre);pending.append(details);if(data.can_edit){const a=document.createElement("div");a.className="ep-pending-actions";const yes=document.createElement("button"),no=document.createElement("button");yes.type=no.type="button";yes.textContent="Aprobar propuesta";no.textContent="Descartar";listen(yes,"click",()=>setTriggerValue("approve",true));listen(no,"click",()=>setTriggerValue("reject",true));a.append(yes,no);pending.append(a);}else{const note=document.createElement("div");note.textContent="Tu permiso es de lectura; puedes revisar, pero no aprobar.";pending.append(note);}}else{pending.hidden=true;}
   listen(root.querySelector("#ep-director-minimize"),"click",()=>setOpen(false));
   listen(panel,"keydown",e=>{if(e.key==="Escape"){e.preventDefault();setOpen(false);}});
-  listen(root.querySelector("#ep-toast-close"),"click",()=>{toast.hidden=true;if(data?.dismiss_id)setTriggerValue("dismiss",data.dismiss_id);});
+  listen(root.querySelector("#ep-toast-close"),"click",()=>{
+    toast.hidden=true;
+    // Siempre se comunica el cierre, incluso para el estado general del módulo.
+    setTriggerValue("dismiss",String(data?.dismiss_id||"estado-modulo:general"));
+  });
   listen(root.querySelector("#ep-director-clear"),"click",()=>setTriggerValue("clear",true));
-  listen(root.querySelector("#ep-director-form"),"submit",e=>{e.preventDefault();const v=input.value.trim();if(v){setTriggerValue("send",v);input.value="";}});
+  listen(root.querySelector("#ep-director-form"),"submit",e=>{
+    e.preventDefault();
+    const value=input.value.trim();
+    if(value&&!sending){
+      input.value="";
+      dispatchPrompt(value);
+    }
+  });
   let dragging=false,moved=false,suppressOrbClick=false,sx=0,sy=0,ox=0,oy=0;
   const down=e=>{
     // El propio icono es un botón y sí debe poder arrastrarse; solo ignoramos
