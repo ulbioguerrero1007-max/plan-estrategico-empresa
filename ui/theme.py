@@ -1,10 +1,38 @@
 import base64
 import html
+from copy import deepcopy
+
+import plotly.express as px
+import plotly.io as pio
 import streamlit as st
+
+
+
+def configure_plotly_theme():
+    """Aplica un lenguaje visual ejecutivo consistente a los gráficos Plotly."""
+    palette = ["#176B68", "#16A394", "#C7E8A2", "#D9A441", "#D97757", "#102B35", "#829492"]
+    template = deepcopy(pio.templates["plotly_white"])
+    template.layout.update(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="#FFFFFF",
+        colorway=palette,
+        font=dict(family="DM Sans, sans-serif", color="#29454B", size=12),
+        margin=dict(l=24, r=24, t=54, b=28),
+        xaxis=dict(showgrid=False, zeroline=False, linecolor="#DCE7E3", tickfont=dict(color="#637A7B")),
+        yaxis=dict(showgrid=True, gridcolor="#E8EFEC", zeroline=False, linecolor="#DCE7E3", tickfont=dict(color="#637A7B")),
+        legend=dict(bgcolor="rgba(255,255,255,0)", font=dict(color="#496166")),
+        hoverlabel=dict(bgcolor="#102B35", bordercolor="#102B35", font=dict(color="#FFFFFF")),
+    )
+    pio.templates["ep_executive"] = template
+    pio.templates.default = "ep_executive"
+    px.defaults.template = "ep_executive"
+    px.defaults.color_discrete_sequence = palette
+    px.defaults.color_continuous_scale = ["#E8F3EF", "#16A394", "#102B35"]
 
 
 def inject_custom_css():
     """Sistema visual premium para Estratega Pro."""
+    configure_plotly_theme()
     st.markdown(
         """
         <style>
@@ -116,9 +144,99 @@ def inject_custom_css():
                 margin-top: 1rem;
             }
         }
+        
+        .stApp {
+            background:
+                radial-gradient(circle at 8% 0%, rgba(22,163,148,.075), transparent 28%),
+                radial-gradient(circle at 94% 12%, rgba(199,232,162,.10), transparent 24%),
+                linear-gradient(180deg,#f7faf9 0%,#f1f6f4 100%);
+            color: var(--ep-ink);
+        }
+        .main .block-container {
+            padding-left: clamp(1.25rem, 2.4vw, 2.6rem);
+            padding-right: clamp(1.25rem, 2.4vw, 2.6rem);
+        }
+        .main div[data-testid="stRadio"] > div[role="radiogroup"] {
+            display:flex; flex-wrap:wrap; gap:7px; width:100%;
+            background:linear-gradient(135deg,#e8f0ed,#edf4f1);
+            border:1px solid #dce8e3; border-radius:15px; padding:6px;
+        }
+        .main div[data-testid="stRadio"] div[role="radiogroup"] label {
+            background:rgba(255,255,255,.72); border:1px solid transparent;
+            border-radius:10px; padding:9px 14px; margin:0;
+            font-weight:700; color:#526b6d; transition:all .18s ease;
+        }
+        .main div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+            background:linear-gradient(135deg,#176b68,#159b8e);
+            color:#fff; border-color:rgba(16,43,53,.08);
+            box-shadow:0 5px 14px rgba(23,107,104,.18);
+        }
+        .main div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) p,
+        .main div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) span {
+            color:#fff !important;
+        }
+        .main div[data-testid="stRadio"] div[role="radiogroup"] label:hover {
+            border-color:#9bc9bd; background:#fff;
+        }
+        .ep-workspace-nav-heading {
+            display:flex; align-items:center; justify-content:space-between;
+            gap:12px; margin:0 0 8px; padding:0 2px;
+        }
+        .ep-workspace-nav-heading span {
+            color:#16877c; font-size:.68rem; font-weight:800;
+            letter-spacing:.13em; text-transform:uppercase;
+        }
+        .ep-workspace-nav-heading small {
+            color:#829492; font-size:.76rem; font-weight:600;
+        }
+        div[data-testid="stDataFrame"], div[data-testid="stTable"] {
+            border:1px solid #e1eae7; border-radius:13px; overflow:hidden;
+            box-shadow:0 4px 14px rgba(16,43,53,.035);
+        }
+        div[data-testid="stAlert"] { border-radius:13px; border-width:1px; }
+        div[data-testid="stForm"] {
+            box-shadow:0 7px 22px rgba(16,43,53,.035);
+        }
+        .stTextInput input, .stNumberInput input, .stTextArea textarea {
+            border-radius:10px !important; border-color:#d7e4df !important;
+        }
+        .stSelectbox [data-baseweb="select"] > div,
+        .stMultiSelect [data-baseweb="select"] > div {
+            border-radius:10px !important; border-color:#d7e4df !important;
+        }
+        div[data-testid="stPlotlyChart"] {
+            background:rgba(255,255,255,.78); border:1px solid #e1eae7;
+            border-radius:15px; padding:8px 8px 2px;
+            box-shadow:0 5px 18px rgba(16,43,53,.035);
+        }
+        @media (max-width: 700px) {
+            .main .block-container { padding-top:1rem; }
+            .ep-workspace-nav-heading { align-items:flex-start; flex-direction:column; gap:3px; }
+            .main div[data-testid="stRadio"] > div[role="radiogroup"] { gap:5px; }
+            .main div[data-testid="stRadio"] div[role="radiogroup"] label { padding:8px 10px; }
+        }
+
         </style>
         """,
         unsafe_allow_html=True,
+    )
+
+
+
+def render_workspace_navigation(section_label, options, key):
+    """Renderiza la navegación interna con una jerarquía visual consistente."""
+    label_safe = html.escape(str(section_label))
+    st.markdown(
+        f'<div class="ep-workspace-nav-heading"><span>{label_safe}</span>'
+        '<small>Selecciona el área de trabajo</small></div>',
+        unsafe_allow_html=True,
+    )
+    return st.radio(
+        "Área de trabajo",
+        options,
+        horizontal=True,
+        key=key,
+        label_visibility="collapsed",
     )
 
 
