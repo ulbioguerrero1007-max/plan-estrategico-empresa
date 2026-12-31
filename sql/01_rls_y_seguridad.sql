@@ -273,3 +273,35 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM anon, authenticated, PUBLIC;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE EXECUTE ON FUNCTIONS FROM anon, authenticated, PUBLIC;
+
+
+-- El borrado de una empresa es exclusivo de su propietario.
+-- Las 12 claves foráneas verificadas aplican ON DELETE CASCADE.
+CREATE OR REPLACE FUNCTION public.eliminar_empresa_completa(p_empresa_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+  v_empresa_id uuid;
+BEGIN
+  IF (SELECT auth.uid()) IS NULL THEN
+    RAISE EXCEPTION 'Debes iniciar sesión para eliminar una empresa.';
+  END IF;
+
+  DELETE FROM public.empresas
+  WHERE id = p_empresa_id
+    AND propietario_id = (SELECT auth.uid())
+  RETURNING id INTO v_empresa_id;
+
+  IF v_empresa_id IS NULL THEN
+    RAISE EXCEPTION 'No se encontró la empresa o no tienes permiso para eliminarla.';
+  END IF;
+
+  RETURN jsonb_build_object('eliminada', true, 'empresa_id', v_empresa_id);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.eliminar_empresa_completa(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.eliminar_empresa_completa(uuid) TO authenticated;
