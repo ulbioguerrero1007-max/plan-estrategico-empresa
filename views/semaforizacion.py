@@ -65,12 +65,21 @@ def render_semaforizacion():
         for row in registros_guardados.to_dict(orient="records")
     }
     filas = []
+    claves_cmi = set()
     for _, source in cmi.iterrows():
         estrategia = str(source.get("Estrategia") or "").strip()
         indicador = str(source.get("KPIs") or "").strip()
         if not estrategia or not indicador:
             continue
-        previo = guardados.get(_clave(estrategia, indicador), {})
+        key = _clave(estrategia, indicador)
+        if key in claves_cmi:
+            st.error(
+                f"El CMI contiene el KPI duplicado '{indicador}' para la estrategia '{estrategia}'. "
+                "Corrige el CMI antes de registrar mediciones."
+            )
+            return
+        claves_cmi.add(key)
+        previo = guardados.get(key, {})
         filas.append({
             "Estrategia": estrategia,
             "Perspectiva": str(source.get("Perspectiva") or ""),
@@ -171,7 +180,12 @@ def render_semaforizacion():
         return
 
     resultados = []
-    for row in actuales.to_dict(orient="records"):
+    registros_vigentes = [
+        row for row in actuales.to_dict(orient="records")
+        if _clave(row.get("estrategia"), row.get("indicador")) in claves_cmi
+    ]
+    registros_obsoletos = len(actuales) - len(registros_vigentes)
+    for row in registros_vigentes:
         try:
             evaluacion = clasificar_kpi(
                 row.get("valor_actual"), row.get("limite_inferior"),
@@ -195,7 +209,7 @@ def render_semaforizacion():
     rojos = sum(item["Estado"] == "Crítico" for item in resultados)
     amarillos = sum(item["Estado"] == "Atención" for item in resultados)
     verdes = sum(item["Estado"] == "En meta" for item in resultados)
-    pendientes = max(len(filas) - len(resultados), 0)
+    pendientes = max(len(claves_cmi) - len(resultados), 0)
 
     st.divider()
     st.subheader("Resultado calculado")
@@ -205,6 +219,10 @@ def render_semaforizacion():
     metricas[2].metric("En meta", verdes)
     metricas[3].metric("Sin evaluación", pendientes)
     st.dataframe(resultado_df, use_container_width=True, hide_index=True)
+    if registros_obsoletos:
+        st.caption(
+            f"Se excluyeron {registros_obsoletos} mediciones anteriores que ya no corresponden al CMI vigente."
+        )
     st.caption(
         "El color refleja únicamente el valor actual comparado con los límites capturados. "
         "No demuestra por sí solo que una actividad se ejecutó ni que una estrategia causó el resultado."
