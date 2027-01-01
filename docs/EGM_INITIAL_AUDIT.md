@@ -38,12 +38,13 @@ No se aplicaron cambios funcionales a ciegas. Los puntos que dependen de configu
 
 - **Revisor:** P2 Seguridad y P4 UX/UI
 - **Severidad:** S2
-- **Estado:** Hallazgo de código
-- **Evidencia:** `ui/auth.py`, función `_mensaje_error_auth`, devuelve el texto de la excepción para los casos no reconocidos: `return f"No se pudo completar la operación: {err}"`.
+- **Estado:** Corregido en código; pruebas añadidas y pendientes de ejecución en CI.
+- **Evidencia inicial:** `ui/auth.py`, función `_mensaje_error_auth`, devolvía el texto de la excepción para los casos no reconocidos.
+- **Cambio aplicado:** los errores no reconocidos ahora muestran un mensaje genérico, sin incluir el texto bruto del proveedor. Se conservaron mensajes específicos para credenciales incorrectas, correo no confirmado y validación de contraseña.
 - **Impacto:** mensajes del proveedor pueden revelar detalles técnicos innecesarios en la interfaz y resultar confusos.
 - **Recomendación:** mostrar un mensaje general al usuario y conservar detalles técnicos solo en registros controlados, sin tokens, contraseñas ni datos sensibles.
 - **Prueba:** simular errores no reconocidos y comprobar que la interfaz no exponga el texto bruto de la excepción.
-- **Decisión:** priorizar en la siguiente corrección de autenticación.
+- **Decisión:** corregido en `ui/auth.py`; se añadió `tests/test_auth.py` con cuatro casos y se incorporó al workflow de GitHub Actions. El cierre definitivo requiere resultado verde del workflow.
 
 ### EGM-03 — Definir y documentar la convención del indicador beneficio/costo
 
@@ -72,9 +73,9 @@ No se aplicaron cambios funcionales a ciegas. Los puntos que dependen de configu
 | Perspectiva | Resultado | Nota |
 |---|---|---|
 | Arquitectura | Sin bloqueante confirmado | Separación visible entre UI, servicios, agente, SQL y pruebas. Revisar contratos de extremo a extremo en fases posteriores. |
-| Seguridad | 2 pendientes relevantes | Tipo de clave y políticas activas dependen del entorno real; además, hay exposición de excepciones en autenticación. |
+| Seguridad | 2 verificaciones de entorno pendientes | Tipo de clave y políticas activas dependen del entorno real; el hallazgo de exposición de excepciones ya tiene corrección y pruebas añadidas. |
 | Datos y finanzas | 1 decisión metodológica | Persistencia tiene verificaciones y RPC; falta aprobar formalmente la convención B/C. |
-| UX/UI | 1 mejora concreta | Mensajes de error deberían ser más claros y menos técnicos. La experiencia visual requiere inspección en navegador. |
+| UX/UI | 1 verificación visual pendiente | Se corrigió el mensaje genérico de autenticación. La experiencia visual requiere inspección en navegador. |
 | QA | Cobertura parcial | Existen pruebas unitarias; no prueban por sí solas Supabase real, permisos reales ni despliegue. |
 | Producto y negocio | Sin bloqueante confirmado | Mantener las definiciones financieras y de permisos explícitas para evitar que el usuario interprete de forma incorrecta los resultados. |
 
@@ -92,10 +93,23 @@ No se aplicaron cambios funcionales a ciegas. Los puntos que dependen de configu
 
 1. Confirmar que `supabase_key` sea una clave pública/anon y nunca una clave privilegiada.
 2. Verificar políticas RLS efectivas en Supabase con cuentas sintéticas y roles lector/editor/propietario.
-3. Corregir el mensaje bruto de excepción de autenticación.
+3. Confirmar en CI la corrección del mensaje de excepción de autenticación.
 4. Aprobar la definición del indicador beneficio/costo y añadir casos de referencia.
 5. Incorporar pruebas de integración y una revisión visual real del Director Virtual.
 
 ## Estado de automatización
 
 El protocolo EGM está versionado, pero todavía no existe una orquestación de modelos revisores en el repositorio. La consulta de ejecuciones de GitHub Actions para el commit de documentación no devolvió ejecuciones; por tanto, no se afirma que CI haya pasado.
+
+
+## Seguimiento EGM — corrección de autenticación
+
+**Fecha:** 2026-12-31  
+**Rama:** `feature/mejoras-v2`
+
+- `ui/auth.py`: se eliminó la interpolación de excepciones no reconocidas en mensajes visibles al usuario.
+- `tests/test_auth.py`: se añadieron cuatro pruebas con `unittest`: credenciales incorrectas, correo no confirmado, error inesperado sin filtración del detalle y contraseña demasiado corta.
+- `.github/workflows/tests.yml`: se añadió la ejecución de `test_auth.py` al pipeline de CI.
+- **Commits:** `c04526060f4c20fb40ae4c1abd3068e22843b5b7` (corrección), `170ba065e2da66abedfe3568adf9868c4fc0e77c` (pruebas), `880e2349bd8afd8f7b22dbe6011f32c7bb200bf7` (CI).
+
+**Estado de verificación:** pendiente de confirmar la ejecución del workflow para el último commit. No se declara la prueba superada antes de disponer del resultado.
