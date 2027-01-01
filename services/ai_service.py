@@ -323,9 +323,8 @@ Responde ÚNICAMENTE con un JSON array de 12 objetos."""
                 acts = [str(a).strip().replace(";", ",") for a in acts if str(a).strip()]
             else:
                 acts = []
-            while len(acts) < 5:
-                acts.append(f"Seguimiento y control de {est[:40]}")
-            acts = acts[:5]
+            if len(acts) != 5 or len(set(activity.casefold() for activity in acts)) != 5:
+                continue
 
             plan = str(item.get("plan_asignado", "Plan Operativo")).strip()
             if plan not in planes_validos:
@@ -341,6 +340,19 @@ Responde ÚNICAMENTE con un JSON array de 12 objetos."""
                     "plan_asignado": plan,
                 }
             )
+
+    required_quadrants = {"FO", "FA", "DO", "DA"}
+    quadrant_counts = {
+        quadrant: sum(1 for item in estrategias_list if item["cuadrante"] == quadrant)
+        for quadrant in required_quadrants
+    }
+    unique_names = {item["estrategia"].strip().casefold() for item in estrategias_list}
+    if (
+        len(estrategias_list) != 12
+        or any(quadrant_counts[quadrant] != 3 for quadrant in required_quadrants)
+        or len(unique_names) != 12
+    ):
+        return [], raw
 
     return estrategias_list, raw
 
