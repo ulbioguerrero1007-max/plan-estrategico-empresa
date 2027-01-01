@@ -21,6 +21,9 @@ jobs:
       - name: Validar sintaxis Python
         run: python -m compileall -q .
 
+      - name: Probar mensajes seguros de autenticación
+        run: python -m unittest discover -s tests -p "test_auth.py" -v
+
       - name: Probar seguridad de Supabase
         run: python -m unittest discover -s tests -p "test_supabase_safety.py" -v
 
