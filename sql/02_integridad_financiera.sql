@@ -43,12 +43,14 @@ BEGIN
     RAISE EXCEPTION 'No tienes permiso para guardar información financiera de esta empresa.';
   END IF;
 
-  IF jsonb_typeof(p_proyecciones) <> 'array'
+  IF p_proyecciones IS NULL
+     OR jsonb_typeof(p_proyecciones) IS DISTINCT FROM 'array'
      OR jsonb_array_length(p_proyecciones) = 0 THEN
     RAISE EXCEPTION 'La proyección debe contener al menos un período.';
   END IF;
 
-  IF jsonb_typeof(p_analisis) <> 'object' THEN
+  IF p_analisis IS NULL
+     OR jsonb_typeof(p_analisis) IS DISTINCT FROM 'object' THEN
     RAISE EXCEPTION 'El análisis costo-beneficio no tiene un formato válido.';
   END IF;
 
@@ -142,7 +144,8 @@ BEGIN
     RAISE EXCEPTION 'No tienes permiso para modificar la operativización de esta empresa.';
   END IF;
 
-  IF jsonb_typeof(p_filas) <> 'array' THEN
+  IF p_filas IS NULL
+     OR jsonb_typeof(p_filas) IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'Las actividades deben enviarse como una lista.';
   END IF;
 

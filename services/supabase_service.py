@@ -475,18 +475,26 @@ def mostrar_imagen_bd(imagen_data, caption="Imagen", width=None):
 
 
 def reemplazar_filas_seguro(tabla, empresa_id, nuevas_filas, tipo_matriz=None):
-    """
-    Reemplaza matrices o FODA cruzado mediante una transacción PostgreSQL.
-    La lista de tablas está limitada dentro de la función SQL.
-    """
+    """Reemplaza tablas autorizadas mediante una RPC PostgreSQL transaccional."""
+    tablas_permitidas = {"matrices", "foda_cruzado", "matriz_marketing", "estrategias_generadas"}
+    if tabla not in tablas_permitidas:
+        raise ValueError("Tabla no autorizada para reemplazo seguro.")
     if not supabase or not empresa_id:
         raise RuntimeError("Conexión o empresa_id inválido.")
+    if tabla == "matriz_marketing" and tipo_matriz not in {"MADE", "MADI"}:
+        raise ValueError("La matriz de marketing debe ser MADE o MADI.")
+    if tabla in {"foda_cruzado", "estrategias_generadas"} and tipo_matriz is not None:
+        raise ValueError("La tabla seleccionada no admite tipo_matriz.")
 
-    payload = [dict(fila, empresa_id=str(empresa_id)) for fila in nuevas_filas]
+    payload = [dict(fila, empresa_id=str(empresa_id)) for fila in (nuevas_filas or [])]
+    if tabla == "matriz_marketing":
+        for fila in payload:
+            fila["tipo_matriz"] = tipo_matriz
+
     respuesta = supabase.rpc(
         "reemplazar_filas_empresa_seguro",
         {
-            "p_tabla": str(tabla),
+            "p_tabla": tabla,
             "p_empresa_id": str(empresa_id),
             "p_filas": payload,
             "p_tipo_matriz": tipo_matriz,
@@ -497,6 +505,77 @@ def reemplazar_filas_seguro(tabla, empresa_id, nuevas_filas, tipo_matriz=None):
         raise RuntimeError("La cantidad de registros reemplazados no coincide con la enviada.")
     invalidar_cache_empresa(empresa_id)
     return resultado
+
+
+def guardar_seguimiento_kpi(empresa_id, filas):
+    """Guarda y vuelve a leer las mediciones KPI para confirmar su persistencia."""
+    from datetime import datetime, timezone
+    from math import isfinite
+
+    if not supabase or not empresa_id:
+        raise RuntimeError("Conexión o empresa_id inválido.")
+    usuario = st.session_state.get("user")
+    if not usuario or not getattr(usuario, "id", None):
+        raise PermissionError("Debes iniciar sesión para guardar mediciones.")
+
+    payload = []
+    for fila in filas:
+        sentido = str(fila.get("sentido") or "").strip()
+        if sentido not in {"mayor_es_mejor", "menor_es_mejor"}:
+            raise ValueError("El sentido del indicador no es válido.")
+        item = {
+            "empresa_id": str(empresa_id),
+            "estrategia": str(fila.get("estrategia") or "").strip(),
+            "perspectiva": str(fila.get("perspectiva") or "").strip(),
+            "indicador": str(fila.get("indicador") or "").strip(),
+            "formula": str(fila.get("formula") or "").strip(),
+            "frecuencia": str(fila.get("frecuencia") or "").strip(),
+            "limite_inferior": float(fila["limite_inferior"]),
+            "limite_control": float(fila["limite_control"]),
+            "limite_superior": float(fila["limite_superior"]),
+            "sentido": sentido,
+            "valor_actual": float(fila["valor_actual"]),
+            "updated_by": str(usuario.id),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        numeric_fields = ("limite_inferior", "limite_control", "limite_superior", "valor_actual")
+        if not item["estrategia"] or not item["indicador"]:
+            raise ValueError("Cada medición debe identificar estrategia e indicador.")
+        if not all(isfinite(item[key]) for key in numeric_fields):
+            raise ValueError("Los umbrales y el valor actual deben ser números finitos.")
+        if not item["limite_inferior"] <= item["limite_control"] <= item["limite_superior"]:
+            raise ValueError("Los límites deben cumplir LI ≤ LC ≤ LS.")
+        payload.append(item)
+
+    if not payload:
+        raise ValueError("No hay mediciones completas para guardar.")
+
+    supabase.table("seguimiento_kpi").upsert(
+        payload, on_conflict="empresa_id,estrategia,indicador"
+    ).execute()
+    almacenadas = (
+        supabase.table("seguimiento_kpi")
+        .select("empresa_id,estrategia,indicador,limite_inferior,limite_control,limite_superior,sentido,valor_actual")
+        .eq("empresa_id", str(empresa_id)).execute().data or []
+    )
+    por_clave = {
+        (str(row.get("estrategia") or ""), str(row.get("indicador") or "")): row
+        for row in almacenadas
+    }
+    campos = ("limite_inferior", "limite_control", "limite_superior", "valor_actual")
+    for esperado in payload:
+        real = por_clave.get((esperado["estrategia"], esperado["indicador"]))
+        if real is None or real.get("sentido") != esperado["sentido"]:
+            raise RuntimeError("Supabase no confirmó una medición KPI.")
+        for campo in campos:
+            try:
+                coincide = abs(float(real.get(campo)) - esperado[campo]) <= 0.000001
+            except (TypeError, ValueError):
+                coincide = False
+            if not coincide:
+                raise RuntimeError(f"La verificación detectó diferencias en {campo}.")
+    invalidar_cache_empresa(empresa_id)
+    return {"mediciones_guardadas": len(payload)}
 
 
 def eliminar_empresa_segura(empresa_id):
