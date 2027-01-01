@@ -1,77 +1,97 @@
 # Mapa de datos: Estratega Pro + Supabase
 
-## Resultado de la revisión
+## Instancia Supabase verificada
 
-- La aplicación ya está conectada al cliente Python de Supabase en `app.py`.
-- `init_supabase()` lee `supabase_url` y `supabase_key` desde `st.secrets`.
-- `requirements.txt` ya incluye el paquete `supabase`.
-- No se encontraron tablas faltantes para las operaciones que actualmente realiza `app.py`.
-- Las tablas consultadas por la aplicación existen en el esquema `public`.
-- La consulta de inventario reportó 0 filas en las tablas revisadas. Por tanto, no hay registros visibles en esas tablas que migrar desde una base local. El archivo importa `sqlite3`, pero no se encontró uso de `sqlite3.connect` ni operaciones SQLite: la persistencia implementada es Supabase.
+La revisión directa del 1 de enero de 2027 se realizó contra el proyecto:
 
-## Tablas utilizadas directamente por app.py
+- Proyecto: `estratega pro`
+- Project ref: `epzgebpipxwdrsqzrjog`
+- Estado: `ACTIVE_HEALTHY`
+- Motor: PostgreSQL 17.11
+- Región: `us-west-2`
+
+**Resultado después de sincronizar las correcciones EGM 360°:**
+
+- 16 tablas base en `public`; las 16 tienen Row Level Security (RLS) habilitado.
+- Ninguna de las 16 tablas concede permiso de lectura a `anon`.
+- `seguimiento_kpi` existe y tiene cuatro políticas: SELECT, INSERT, UPDATE y DELETE.
+- La RPC `reemplazar_filas_empresa_seguro` está instalada con `SECURITY INVOKER`, conserva RLS y admite `matrices`, `foda_cruzado`, `matriz_marketing` y `estrategias_generadas`.
+- La RPC inserta cada registro usando las columnas que llegan en su JSON. Así conserva valores explícitos (por ejemplo, `rating`, `weight_percent`, `valor` y `total`) y permite que PostgreSQL aplique sus `DEFAULT` cuando una propiedad no se envía.
+- Los índices de las claves foráneas de `director_historial.usuario_id` y `seguimiento_kpi.updated_by` están creados.
+- Se realizó una prueba transaccional con rol `authenticated`: se comprobaron los valores MADE/MADI, una estrategia y una medición KPI. La transacción terminó con `ROLLBACK` y una consulta posterior confirmó que no quedaron filas de prueba.
+
+El inventario posterior a la prueba confirmó que los datos preexistentes se conservaron: 2 empresas, 55 matrices, 556 registros FODA cruzado, 76 filas de marketing, 12 estrategias generadas, 60 actividades y 4 registros del historial del Director Virtual. La nueva tabla KPI comienza vacía, como corresponde; no se inventaron mediciones.
+
+## Tablas utilizadas directamente por la aplicación
 
 | Tabla | Información que guarda | Operaciones |
 |---|---|---|
-| `empresas` | Perfil de empresa, propietario, giro, misión, visión, valores, objetivos, políticas, estrategias, análisis y coordenadas de posicionamiento. También guarda logo y organigrama codificados en Base64. | Crear, consultar y actualizar; eliminar al borrar una empresa. |
-| `empresas_compartidas` | Empresa compartida, usuario invitado, correo y permiso `lector` o `editor`. | Consultar, insertar, actualizar y eliminar. |
-| `matriz_marketing` | Filas de MADE y MADI: variables, factores, producto, precio, plaza, promoción, rating, ponderación y totales. | Consultar; reemplazar filas al importar o editar. |
-| `matrices` | Matriz PEST: categoría, factor, tipo FODA, puntaje, importancia y valor ponderado. | Consultar; reemplazar filas al importar o editar. |
-| `foda_cruzado` | Cuadrante FO/FA/DO/DA, factores cruzados e impacto. | Consultar; reemplazar filas al importar o editar. |
-| `estrategias_generadas` | Estrategias por cuadrante, importancia, actividades y plan asignado. | Consultar; insertar, editar mediante reemplazo y eliminar. |
-| `operativizacion` | Actividades por estrategia, número, descripción, plazo, responsable, costo e importancia. | Consultar; insertar y reemplazar al generar o editar. |
-| `perdida_ganancia` | Ingresos, costos, gastos, impuestos y resultados del estado de pérdidas y ganancias. | Consultar; reemplazar el registro de la empresa. |
-| `proyeccion_financiera` | Proyección por año de ingresos, costos y utilidad neta. | Consultar; reemplazar los años proyectados. |
-| `analisis_costo_beneficio` | Inversión, VPN, relación costo-beneficio, payback, unidades y tasa de descuento. | Consultar; reemplazar el análisis de la empresa. |
-| `seguimiento_kpi` | Mediciones actuales del CMI, límites LI/LC/LS, sentido de evaluación y fecha de actualización por empresa. | Consultar y actualizar mediante upsert verificado. |
+| `empresas` | Perfil, propietario, giro, misión, visión, valores, objetivos, políticas, análisis, logo, organigrama y posicionamiento. | Crear, consultar, actualizar y eliminar mediante operación segura. |
+| `empresas_compartidas` | Usuarios invitados y permisos `lector` o `editor`. | Consultar, compartir, actualizar permisos y revocar acceso. |
+| `matriz_marketing` | Filas MADE/MADI: variables, factores, producto, precio, plaza, promoción y valores ponderados. | Consultar y reemplazar filas mediante RPC transaccional. |
+| `matrices` | Matriz PEST: categorías, factores, tipo FODA, puntaje, importancia y valor ponderado. | Consultar y reemplazar filas PEST mediante RPC transaccional. |
+| `foda_cruzado` | Cuadrantes FO/FA/DO/DA, factores cruzados e impacto. | Consultar y reemplazar mediante RPC transaccional. |
+| `estrategias_generadas` | Estrategias, cuadrantes, importancia, actividades y plan asignado. | Consultar y reemplazar mediante RPC transaccional. |
+| `operativizacion` | Actividades, plazos, responsables, costos e importancia. | Consultar y reemplazar mediante RPC transaccional. |
+| `perdida_ganancia` | Ingresos, costos, gastos, impuestos y resultados. | Consultar y guardar con verificación de lectura posterior. |
+| `proyeccion_financiera` | Proyección por año de ingresos, costos y utilidad neta. | Consultar y guardar con análisis costo-beneficio en RPC. |
+| `analisis_costo_beneficio` | Inversión, VPN, relación costo-beneficio, payback, unidades y tasas. | Consultar y guardar en la misma transacción que las proyecciones. |
+| `seguimiento_kpi` | Mediciones actuales del CMI, límites LI/LC/LS, sentido, fórmula y frecuencia. | Consultar y guardar mediante upsert con verificación posterior. |
+| `director_historial` | Hallazgos y seguimiento privado del Director Virtual. | Consultar, registrar y actualizar estado. |
 
-## Tablas existentes que no se usan directamente en el flujo actual
+## Tablas existentes que no se usan directamente en el flujo principal actual
 
 - `foda`
 - `pest`
 - `estrategias`
 - `consultores`
 
-No se crearon tablas duplicadas para estos módulos: el código actual utiliza `foda_cruzado`, `matrices` y `estrategias_generadas` como sus estructuras activas. Las tablas anteriores pueden ser restos de un diseño anterior y deben conservarse hasta confirmar si contienen datos o si otra versión de la aplicación las utiliza.
+No eliminar estas tablas sin revisar primero si contienen datos o si alguna versión anterior de la aplicación las utiliza.
 
-## Migraciones SQL requeridas
+## Modelo de seguridad
 
-Aplicar y verificar los scripts en este orden antes de habilitar todos los módulos:
+Las tablas expuestas del esquema `public` tienen RLS habilitado. Las políticas de empresa comprueban acceso a través de funciones del esquema privado:
+
+- `private.can_access_company(empresa_id)`: permite al propietario y a usuarios con acceso compartido consultar.
+- `private.can_edit_company(empresa_id)`: permite modificar al propietario y a usuarios compartidos con permiso `editor`.
+- El permiso `lector` no concede escritura.
+- `anon` no tiene permisos de lectura en las tablas públicas revisadas.
+- Las operaciones de reemplazo usan `SECURITY INVOKER`; no se eleva privilegio para omitir RLS.
+
+La verificación incluyó las definiciones SQL de las funciones y las políticas. No sustituyó una prueba de aceptación con tres cuentas reales separadas (propietario, editor y lector); esa validación de extremo a extremo sigue pendiente.
+
+## Scripts SQL y orden de referencia
 
 1. `sql/01_rls_y_seguridad.sql` — funciones privadas, permisos y políticas RLS base.
-2. `sql/02_integridad_financiera.sql` — índices únicos y operaciones financieras/operativas atómicas.
-3. `sql/03_operaciones_atomicas.sql` — reemplazos transaccionales de matrices, FODA, MADE/MADI y estrategias.
-4. `sql/05_director_historial.sql` — historial privado del Director Virtual.
-5. `sql/06_seguimiento_kpi.sql` — tabla de mediciones actuales del CMI y políticas RLS.
+2. `sql/02_integridad_financiera.sql` — restricciones e integridad de operaciones financieras.
+3. `sql/03_operaciones_atomicas.sql` — reemplazos transaccionales para PEST, FODA, MADE/MADI y estrategias. La versión corregida conserva campos enviados y defaults.
+4. `sql/04_performance_indexes.sql` — índices de claves foráneas y consultas por empresa/usuario.
+5. `sql/05_director_historial.sql` — historial privado del Director Virtual.
+6. `sql/06_seguimiento_kpi.sql` — tabla KPI, restricciones, índices y políticas RLS.
 
-El script `sql/04_performance_indexes.sql` añade índices; puede aplicarse después de confirmar las tablas correspondientes. La migración 06 depende de las funciones `private.can_access_company` y `private.can_edit_company` creadas por el script 01. La aplicación no ejecuta estas migraciones automáticamente.
+La aplicación no ejecuta migraciones automáticamente. La migración aplicada directamente a la instancia para sincronizar las correcciones EGM 360° se registró como:
 
-## Configuración local
+- `20270101185532 egm360_atomic_insert_fix_kpi_tracking_and_fk_index`
+- `20270101185604 index_seguimiento_kpi_updated_by`
+
+## Configuración de la aplicación
 
 1. Copiar `.streamlit/secrets.toml.example` como `.streamlit/secrets.toml`.
-2. Reemplazar los valores de ejemplo por la URL del proyecto y la clave **Publishable** de Supabase.
-3. Añadir la clave de Gemini si se utilizarán las funciones de IA.
-4. Instalar dependencias con `pip install -r requirements.txt`.
+2. Configurar `supabase_url` y `supabase_key` con la URL y la clave Publishable del mismo proyecto Supabase.
+3. Añadir la clave de Gemini solo si se van a utilizar funciones de IA.
+4. Instalar con `pip install -r requirements.txt`.
 5. Ejecutar `streamlit run app.py`.
 
-La clave `service_role` o una clave `sb_secret_...` nunca debe ponerse en Streamlit ni en el repositorio.
+Nunca colocar una clave `service_role` o `sb_secret_...` en el cliente público, en variables expuestas o en el repositorio. La clave privada no debe llegar al navegador ni a código distribuido.
 
-## Cambios realizados en el repositorio
+## Hallazgos que siguen pendientes
 
-- Se añadió un proxy de cliente Supabase por sesión de Streamlit en `app.py`. El cliente autenticado queda guardado en el `session_state` de cada usuario, en lugar de compartir una única sesión de autenticación global entre usuarios.
-- El cierre de sesión intenta cerrar el token de Supabase y elimina el cliente de esa sesión.
-- Se añadió `.gitignore` para excluir secretos y archivos locales.
-- Se añadió `.streamlit/secrets.toml.example` como plantilla sin credenciales reales.
-- Se añadió este mapa de tablas y campos.
+1. **Protección contra contraseñas filtradas:** Supabase Auth todavía reporta `Leaked Password Protection Disabled`. Esta opción se administra en la configuración de autenticación del proyecto y requiere habilitación desde el Dashboard (Authentication → configuración de contraseñas). No se cambia mediante SQL de la base. Consulta la [documentación de seguridad de contraseñas de Supabase](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+2. **Pruebas con cuentas reales:** todavía falta validar el flujo completo con usuarios independientes propietario/editor/lector, incluyendo intentos explícitos de escritura como lector y acceso cruzado entre empresas.
+3. **Conexión del despliegue:** falta cotejar que el secreto `supabase_url` del despliegue Streamlit apunta exactamente a este project ref.
+4. **Interfaz y despliegue:** la verificación SQL no certifica el comportamiento visual, las exportaciones, ni los flujos E2E del sitio desplegado.
+5. **Índices informativos:** Supabase todavía muestra índices sin uso registrado. Es una advertencia de rendimiento, no una prueba de error; no se eliminan automáticamente porque podrían servir a consultas menos frecuentes.
 
-## Pendientes importantes antes de producción
+## Nota de integridad
 
-1. **Seguridad RLS:** la presencia de scripts no demuestra que estén aplicados. Verifica RLS, políticas y permisos efectivos en Supabase para cada tabla utilizada, incluida la nueva `seguimiento_kpi`. El inventario histórico detectó RLS desactivado en diez tablas usadas por la aplicación: `empresas`, `empresas_compartidas`, `matrices`, `foda_cruzado`, `matriz_marketing`, `estrategias_generadas`, `operativizacion`, `perdida_ganancia`, `proyeccion_financiera` y `analisis_costo_beneficio`. Esto permite exposición de filas mediante la Data API. No se activó RLS automáticamente porque hacerlo sin políticas adecuadas puede bloquear el acceso legítimo; se deben diseñar políticas por propietario y por empresa compartida (lector/editor) antes de habilitarlo.
-2. **Permisos de escritura:** revisar que los controles de interfaz no sean la única barrera. Las políticas de base de datos deben imponer los permisos de propietario, editor y lector.
-3. **Imágenes:** logo y organigrama se almacenan como Base64 en `empresas`. Funciona para archivos pequeños, pero a futuro conviene moverlos a Supabase Storage y guardar solo la ruta del objeto.
-4. **Datos calculados:** `peso_porcentaje` del FODA se calcula en la aplicación a partir del impacto; no es necesario almacenarlo como dato independiente si se recalcula al consultar.
-5. **Transacciones:** varios guardados eliminan filas anteriores y luego insertan las nuevas. Conviene trasladar esas operaciones a funciones RPC transaccionales para evitar que un fallo intermedio deje la matriz vacía.
-
-## Nota sobre migración
-
-No se creó una migración de tablas porque todas las tablas requeridas por el código ya existen. Tampoco se copiaron datos: el inventario reportó cero filas en las tablas revisadas y no se encontró una base SQLite activa en el código actual.
+Las pruebas de inserción se realizaron dentro de una transacción que terminó con `ROLLBACK`. La consulta posterior confirmó cero registros de prueba. Los datos de producción existentes no se actualizaron, eliminaron ni migraron durante la verificación.
