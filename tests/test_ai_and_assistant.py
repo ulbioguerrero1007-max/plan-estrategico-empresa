@@ -221,7 +221,7 @@ class TestAIAndAssistant(unittest.TestCase):
         self.assertEqual(fake_v2.mount_args["height"], 1)
         for event in ("open", "position", "send", "approve", "reject", "clear", "dismiss"):
             self.assertIn(f"on_{event}_change", fake_v2.mount_args)
-        self.assertIn('setTriggerValue("send",v)', dw.JS)
+        self.assertIn('setTriggerValue("send",{request_id:requestId,prompt:value})', dw.JS)
         self.assertIn('setStateValue("position",pos)', dw.JS)
         self.assertIn("suppressOrbClick", dw.JS)
         self.assertIn("aria-expanded", dw.HTML)
