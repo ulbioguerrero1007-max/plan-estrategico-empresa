@@ -1,8 +1,25 @@
 """Pruebas unitarias de mensajes seguros para errores de autenticación."""
 
+import sys
+import types
 import unittest
 
-from ui.auth import _mensaje_error_auth
+
+def _install_mocks():
+    st_mock = types.ModuleType("streamlit")
+    st_mock.session_state = {}
+    st_mock.secrets = {}
+    sys.modules["streamlit"] = st_mock
+
+    for mod in ("pandas", "supabase"):
+        sys.modules[mod] = types.ModuleType(mod)
+    sys.modules["supabase"].create_client = lambda *args, **kwargs: None
+    sys.modules["supabase"].Client = object
+
+
+_install_mocks()
+
+from ui.auth import _mensaje_error_auth  # noqa: E402
 
 
 class AuthenticationMessageTests(unittest.TestCase):
