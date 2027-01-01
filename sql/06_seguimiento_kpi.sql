@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS public.seguimiento_kpi (
 CREATE INDEX IF NOT EXISTS idx_seguimiento_kpi_empresa
   ON public.seguimiento_kpi (empresa_id, updated_at DESC);
 
+-- Índice de la clave foránea para actualizaciones/eliminaciones de auth.users.
+CREATE INDEX IF NOT EXISTS idx_seguimiento_kpi_updated_by
+  ON public.seguimiento_kpi (updated_by);
+
 ALTER TABLE public.seguimiento_kpi ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.seguimiento_kpi FROM anon, PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.seguimiento_kpi TO authenticated;
