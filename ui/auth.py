@@ -12,7 +12,7 @@ def _mensaje_error_auth(err):
         return "Este correo ya está registrado. Intenta iniciar sesión."
     if "password" in msg and ("6" in msg or "short" in msg or "weak" in msg):
         return "La contraseña debe tener al menos 6 caracteres."
-    return f"No se pudo completar la operación: {err}"
+    return "No se pudo completar la operación. Verifica tus datos e inténtalo nuevamente. Si el problema continúa, contacta al soporte."
 
 
 def pantalla_acceso():
