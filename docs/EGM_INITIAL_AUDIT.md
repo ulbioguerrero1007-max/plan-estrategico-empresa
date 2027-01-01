@@ -112,4 +112,4 @@ El protocolo EGM está versionado, pero todavía no existe una orquestación de 
 - `.github/workflows/tests.yml`: se añadió la ejecución de `test_auth.py` al pipeline de CI.
 - **Commits:** `c04526060f4c20fb40ae4c1abd3068e22843b5b7` (corrección), `170ba065e2da66abedfe3568adf9868c4fc0e77c` (pruebas), `880e2349bd8afd8f7b22dbe6011f32c7bb200bf7` (CI).
 
-**Estado de verificación:** pendiente de confirmar la ejecución del workflow para el último commit. No se declara la prueba superada antes de disponer del resultado.
+**Estado de verificación:** el primer intento de CI falló en el paso nuevo porque el test importaba dependencias de interfaz sin aislarlas. Se corrigió `tests/test_auth.py` incorporando mocks compatibles con el patrón usado por la suite. El commit de esa corrección es `72553c006739702af6c8fdfc9b9b4d462d6ebd5e`. Todavía no aparece una ejecución de CI asociada a ese último commit; por tanto, la prueba sigue pendiente y no se declara superada.
