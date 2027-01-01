@@ -483,6 +483,8 @@ def reemplazar_filas_seguro(tabla, empresa_id, nuevas_filas, tipo_matriz=None):
         raise RuntimeError("Conexión o empresa_id inválido.")
     if tabla == "matriz_marketing" and tipo_matriz not in {"MADE", "MADI"}:
         raise ValueError("La matriz de marketing debe ser MADE o MADI.")
+    if tabla == "matrices" and tipo_matriz != "PEST":
+        raise ValueError("La tabla matrices solo permite reemplazar el tipo PEST.")
     if tabla in {"foda_cruzado", "estrategias_generadas"} and tipo_matriz is not None:
         raise ValueError("La tabla seleccionada no admite tipo_matriz.")
 

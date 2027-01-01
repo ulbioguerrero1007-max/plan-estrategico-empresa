@@ -39,6 +39,7 @@ DECLARE
   v_analisis integer := 0;
 BEGIN
   IF (SELECT auth.uid()) IS NULL
+     OR p_empresa_id IS NULL
      OR NOT private.can_edit_company(p_empresa_id) THEN
     RAISE EXCEPTION 'No tienes permiso para guardar información financiera de esta empresa.';
   END IF;
@@ -140,6 +141,7 @@ DECLARE
   v_insertadas integer := 0;
 BEGIN
   IF (SELECT auth.uid()) IS NULL
+     OR p_empresa_id IS NULL
      OR NOT private.can_edit_company(p_empresa_id) THEN
     RAISE EXCEPTION 'No tienes permiso para modificar la operativización de esta empresa.';
   END IF;

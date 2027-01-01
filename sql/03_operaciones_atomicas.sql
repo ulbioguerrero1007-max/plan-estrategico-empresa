@@ -17,6 +17,7 @@ DECLARE
   v_select text;
 BEGIN
   IF (SELECT auth.uid()) IS NULL
+     OR p_empresa_id IS NULL
      OR NOT private.can_edit_company(p_empresa_id) THEN
     RAISE EXCEPTION 'No tienes permiso para reemplazar datos de esta empresa.';
   END IF;
@@ -26,8 +27,13 @@ BEGIN
     RAISE EXCEPTION 'Los registros deben enviarse como una lista JSON válida.';
   END IF;
 
-  IF p_tabla NOT IN ('matrices', 'foda_cruzado', 'matriz_marketing', 'estrategias_generadas') THEN
+  IF p_tabla IS NULL
+     OR p_tabla NOT IN ('matrices', 'foda_cruzado', 'matriz_marketing', 'estrategias_generadas') THEN
     RAISE EXCEPTION 'Tabla no autorizada para reemplazo seguro: %', p_tabla;
+  END IF;
+
+  IF p_tabla = 'matrices' AND p_tipo_matriz IS DISTINCT FROM 'PEST' THEN
+    RAISE EXCEPTION 'La tabla matrices solo permite el reemplazo PEST.';
   END IF;
 
   IF p_tabla = 'matriz_marketing'
