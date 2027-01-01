@@ -38,6 +38,9 @@ jobs:
       - name: Probar seguridad de Supabase
         run: python -m unittest discover -s tests -p "test_supabase_safety.py" -v
 
+      - name: Verificar contratos de migraciones SQL
+        run: python -m unittest discover -s tests -p "test_sql_migrations.py" -v
+
       - name: Probar auditoría de coherencia
         run: python -m unittest discover -s tests -p "test_automation.py" -v
 
