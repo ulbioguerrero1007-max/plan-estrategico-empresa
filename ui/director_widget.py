@@ -41,7 +41,10 @@ CSS = """
 #ep-director-root { font-family:var(--st-font,Inter,sans-serif); color:#17343a; }
 #ep-director-root * { box-sizing:border-box; }
 .ep-director-orb { position:fixed;z-index:999990;width:62px;height:62px;border:1px solid rgba(255,255,255,.72);border-radius:22px;background:linear-gradient(145deg,#123b43,#176b68 58%,#16a394);box-shadow:0 12px 34px rgba(13,55,58,.27),inset 0 1px 0 rgba(255,255,255,.3);display:grid;place-items:center;cursor:grab;touch-action:none;transition:box-shadow .2s,transform .2s; }
-.ep-director-orb:hover { transform:translateY(-2px);box-shadow:0 16px 38px rgba(13,55,58,.32); }
+.ep-director-orb:hover { box-shadow:0 16px 38px rgba(13,55,58,.32); }
+/* Evita parpadeos de opacidad al actualizar el componente V2 de Streamlit. */
+.ep-director-orb,.ep-orb-pulse,.ep-director-toast,.ep-director-panel { animation:none !important;transition:none !important; }
+.ep-orb-pulse { opacity:0 !important; }
 .ep-director-orb:focus-visible,.ep-director-toast button:focus-visible,.ep-director-panel button:focus-visible,.ep-director-compose textarea:focus-visible { outline:3px solid #80d8c4;outline-offset:3px; }
 .ep-director-orb:active { cursor:grabbing; }
 .ep-orb-mark,.ep-brand-mark { position:relative;width:29px;height:29px;display:block; }
