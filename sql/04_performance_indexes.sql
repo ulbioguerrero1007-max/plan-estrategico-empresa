@@ -18,3 +18,7 @@ CREATE INDEX IF NOT EXISTS idx_matriz_marketing_empresa_id
   ON public.matriz_marketing (empresa_id);
 CREATE INDEX IF NOT EXISTS idx_pest_empresa_id
   ON public.pest (empresa_id);
+
+-- Hallazgo de Supabase Database Linter: clave foránea sin índice de cobertura.
+CREATE INDEX IF NOT EXISTS idx_director_historial_usuario_id
+  ON public.director_historial (usuario_id);

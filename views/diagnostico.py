@@ -120,10 +120,12 @@ def render_diagnostico():
                         'Valor': 'valor', 'Total': 'total'
                     })
                     df_to_save = procesar_made_madi(df_to_save.to_csv(sep='\t', index=False), tipo_matriz)
-                    supabase.table('matriz_marketing').delete().eq('empresa_id', empresa_id).eq('tipo_matriz', tipo_matriz).execute()
                     df_to_save['empresa_id'] = empresa_id
                     df_to_save['tipo_matriz'] = tipo_matriz
-                    supabase.table('matriz_marketing').insert(df_to_save.to_dict(orient='records')).execute()
+                    reemplazar_filas_seguro(
+                        "matriz_marketing", empresa_id,
+                        df_to_save.to_dict(orient="records"), tipo_matriz=tipo_matriz
+                    )
                     st.success(f"Cambios en {tipo_matriz} guardados."); 
                     st.rerun()
                 except Exception as e:
@@ -147,10 +149,12 @@ def render_diagnostico():
                 if made_paste_data:
                     try:
                         df_made = procesar_made_madi(made_paste_data, 'MADE')
-                        supabase.table('matriz_marketing').delete().eq('empresa_id', empresa_id).eq('tipo_matriz', 'MADE').execute()
                         df_made['empresa_id'] = empresa_id
                         df_made['tipo_matriz'] = 'MADE'
-                        supabase.table('matriz_marketing').insert(df_made.to_dict(orient='records')).execute()
+                        reemplazar_filas_seguro(
+                            "matriz_marketing", empresa_id,
+                            df_made.to_dict(orient="records"), tipo_matriz="MADE"
+                        )
                         st.success(f"¡{len(df_made)} filas importadas a MADE exitosamente!"); 
                         st.rerun()
                     except Exception as e:
@@ -190,10 +194,12 @@ def render_diagnostico():
                 if madi_paste_data:
                     try:
                         df_madi = procesar_made_madi(madi_paste_data, 'MADI')
-                        supabase.table('matriz_marketing').delete().eq('empresa_id', empresa_id).eq('tipo_matriz', 'MADI').execute()
                         df_madi['empresa_id'] = empresa_id
                         df_madi['tipo_matriz'] = 'MADI'
-                        supabase.table('matriz_marketing').insert(df_madi.to_dict(orient='records')).execute()
+                        reemplazar_filas_seguro(
+                            "matriz_marketing", empresa_id,
+                            df_madi.to_dict(orient="records"), tipo_matriz="MADI"
+                        )
                         st.success(f"¡{len(df_madi)} filas importadas a MADI exitosamente!"); 
                         st.rerun()
                     except Exception as e:
@@ -285,8 +291,10 @@ def render_diagnostico():
                         df_pasted['valor_ponderado'] = pd.to_numeric(df_pasted['puntaje'], errors='coerce') * (pd.to_numeric(df_pasted['importancia'], errors='coerce') / 100.0)
                         df_pasted['empresa_id'] = empresa_id
                         df_pasted['tipo_matriz'] = 'PEST'
-                        supabase.table('matrices').delete().eq('empresa_id', empresa_id).eq('tipo_matriz', 'PEST').execute()
-                        supabase.table('matrices').insert(df_pasted.to_dict(orient='records')).execute()
+                        reemplazar_filas_seguro(
+                            "matrices", empresa_id,
+                            df_pasted.to_dict(orient="records"), tipo_matriz="PEST"
+                        )
                         st.success(f"¡{len(df_pasted)} filas importadas a PEST exitosamente!"); 
                         st.rerun()
                     except Exception as e:
@@ -298,11 +306,13 @@ def render_diagnostico():
             edited_pest = st.data_editor(df_pest.drop(columns=['id', 'empresa_id', 'tipo_matriz'], errors='ignore'), num_rows="dynamic", key="editor_pest", use_container_width=True, disabled=not puede_editar)
             if st.button("💾 Guardar Cambios en PEST", key="save_pest_changes", disabled=not puede_editar):
                 try:
-                    supabase.table('matrices').delete().eq('empresa_id', empresa_id).eq('tipo_matriz', 'PEST').execute()
                     if not edited_pest.empty:
                         edited_pest['empresa_id'] = empresa_id
                         edited_pest['tipo_matriz'] = 'PEST'
-                        supabase.table('matrices').insert(edited_pest.to_dict(orient='records')).execute()
+                    reemplazar_filas_seguro(
+                        "matrices", empresa_id,
+                        edited_pest.to_dict(orient="records"), tipo_matriz="PEST"
+                    )
                     st.success("Cambios en PEST guardados."); 
                     st.rerun()
                 except Exception as e:
@@ -387,8 +397,10 @@ def render_diagnostico():
                                 st.info(f"Suma total de impactos: {suma_total_impacto}")
                             
                             # Eliminar datos anteriores y guardar nuevos
-                            supabase.table('foda_cruzado').delete().eq('empresa_id', empresa_id).execute()
-                            supabase.table('foda_cruzado').insert(df_guardar.to_dict(orient='records')).execute()
+                            reemplazar_filas_seguro(
+                                "foda_cruzado", empresa_id,
+                                df_guardar.to_dict(orient="records")
+                            )
                             
                             st.success(f"¡{len(df_guardar)} filas importadas! (Peso % calculado para análisis)")
                             st.rerun()
@@ -434,9 +446,10 @@ def render_diagnostico():
                     df_guardar = edited_foda[columnas_bd].copy()
                     df_guardar['empresa_id'] = empresa_id
                     
-                    supabase.table('foda_cruzado').delete().eq('empresa_id', empresa_id).execute()
-                    if not df_guardar.empty:
-                        supabase.table('foda_cruzado').insert(df_guardar.to_dict(orient='records')).execute()
+                    reemplazar_filas_seguro(
+                        "foda_cruzado", empresa_id,
+                        df_guardar.to_dict(orient="records")
+                    )
                     st.success("Cambios en FODA guardados.")
                     st.rerun()
                 except Exception as e:

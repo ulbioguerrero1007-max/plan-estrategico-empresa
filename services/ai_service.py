@@ -10,12 +10,24 @@ import streamlit as st
 from services.supabase_service import get_datos_empresa, get_datos_tabla
 
 
+def _validar_consentimiento_ia(user):
+    """Fail closed: el proveedor externo solo se usa con dos consentimientos explícitos."""
+    metadata = getattr(user, "user_metadata", {}) or {}
+    if not user or not metadata.get("privacy_policy_accepted"):
+        raise PermissionError("Debes aceptar el aviso de privacidad antes de utilizar funciones de IA.")
+    if not metadata.get("ai_data_processing_consent"):
+        raise PermissionError(
+            "El procesamiento externo con IA está desactivado. Puedes autorizarlo en Privacidad y uso de IA."
+        )
+    return True
+
+
 def get_ia_client():
-    """Devuelve un cliente autenticado de Google Gen AI (google-genai)."""
+    """Devuelve un cliente Gemini solo tras validar el consentimiento explícito."""
+    _validar_consentimiento_ia(st.session_state.get("user"))
     api_key = st.secrets.get("GEMINI_API_KEY")
     if not api_key:
-        st.error("❌ No se encontró la API Key de Gemini en st.secrets")
-        st.stop()
+        raise RuntimeError("No está configurada la clave GEMINI_API_KEY.")
     return genai.Client(api_key=api_key)
 
 
@@ -323,9 +335,8 @@ Responde ÚNICAMENTE con un JSON array de 12 objetos."""
                 acts = [str(a).strip().replace(";", ",") for a in acts if str(a).strip()]
             else:
                 acts = []
-            while len(acts) < 5:
-                acts.append(f"Seguimiento y control de {est[:40]}")
-            acts = acts[:5]
+            if len(acts) != 5 or len(set(activity.casefold() for activity in acts)) != 5:
+                continue
 
             plan = str(item.get("plan_asignado", "Plan Operativo")).strip()
             if plan not in planes_validos:
@@ -341,6 +352,19 @@ Responde ÚNICAMENTE con un JSON array de 12 objetos."""
                     "plan_asignado": plan,
                 }
             )
+
+    required_quadrants = {"FO", "FA", "DO", "DA"}
+    quadrant_counts = {
+        quadrant: sum(1 for item in estrategias_list if item["cuadrante"] == quadrant)
+        for quadrant in required_quadrants
+    }
+    unique_names = {item["estrategia"].strip().casefold() for item in estrategias_list}
+    if (
+        len(estrategias_list) != 12
+        or any(quadrant_counts[quadrant] != 3 for quadrant in required_quadrants)
+        or len(unique_names) != 12
+    ):
+        return [], raw
 
     return estrategias_list, raw
 

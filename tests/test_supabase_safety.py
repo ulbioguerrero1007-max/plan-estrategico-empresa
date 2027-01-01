@@ -234,6 +234,93 @@ class TestSupabaseSafety(unittest.TestCase):
         self.assertEqual(calls[0][0], "reemplazar_operativizacion_seguro")
         self.assertEqual(calls[0][1]["p_filas"][0]["empresa_id"], "empresa-1")
 
+    def test_reemplazar_filas_seguro_rechaza_tabla_fuera_de_lista_permitida(self):
+        with self.assertRaisesRegex(ValueError, "no autorizada"):
+            ss.reemplazar_filas_seguro("usuarios", "empresa-1", [])
+
+    def test_matriz_marketing_uses_atomic_rpc_with_type_scope(self):
+        calls = []
+
+        class FakeClient:
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(
+                    execute=lambda: types.SimpleNamespace(data={"registros_guardados": 1})
+                )
+
+        ss.supabase = FakeClient()
+        result = ss.reemplazar_filas_seguro(
+            "matriz_marketing",
+            "empresa-1",
+            [{"variable": "Precio", "factor": "Alto"}],
+            tipo_matriz="MADE",
+        )
+        self.assertEqual(result["registros_guardados"], 1)
+        self.assertEqual(calls[0][0], "reemplazar_filas_empresa_seguro")
+        self.assertEqual(calls[0][1]["p_tipo_matriz"], "MADE")
+        self.assertEqual(calls[0][1]["p_filas"][0]["empresa_id"], "empresa-1")
+
+    def test_guardar_seguimiento_kpi_upserts_and_verifies_readback(self):
+        store = {}
+        ss.st.session_state["user"] = types.SimpleNamespace(id="user-1")
+
+        class Query:
+            def __init__(self):
+                self.payload = None
+                self.filters = {}
+
+            def upsert(self, payload, on_conflict=None):
+                self.payload = payload
+                self.conflict = on_conflict
+                return self
+
+            def select(self, *_):
+                return self
+
+            def eq(self, key, value):
+                self.filters[key] = value
+                return self
+
+            def execute(self):
+                if self.payload is not None:
+                    for row in self.payload:
+                        store[(row["empresa_id"], row["estrategia"], row["indicador"])] = dict(row)
+                rows = list(store.values())
+                rows = [
+                    row for row in rows
+                    if all(str(row.get(key)) == str(value) for key, value in self.filters.items())
+                ]
+                return types.SimpleNamespace(data=rows)
+
+        ss.supabase = types.SimpleNamespace(table=lambda _name: Query())
+        result = ss.guardar_seguimiento_kpi("empresa-1", [{
+            "estrategia": "Aumentar ventas",
+            "perspectiva": "Financiera",
+            "indicador": "Margen neto",
+            "formula": "Utilidad neta / ventas",
+            "frecuencia": "Mensual",
+            "limite_inferior": 0,
+            "limite_control": 10,
+            "limite_superior": 20,
+            "sentido": "mayor_es_mejor",
+            "valor_actual": 15,
+        }])
+        self.assertEqual(result["mediciones_guardadas"], 1)
+        self.assertIn(("empresa-1", "Aumentar ventas", "Margen neto"), store)
+
+    def test_guardar_seguimiento_kpi_rejects_invalid_threshold_order(self):
+        ss.st.session_state["user"] = types.SimpleNamespace(id="user-1")
+        with self.assertRaisesRegex(ValueError, "LI"):
+            ss.guardar_seguimiento_kpi("empresa-1", [{
+                "estrategia": "Aumentar ventas",
+                "indicador": "Margen neto",
+                "limite_inferior": 20,
+                "limite_control": 10,
+                "limite_superior": 30,
+                "sentido": "mayor_es_mejor",
+                "valor_actual": 15,
+            }])
+
 
 if __name__ == "__main__":
     unittest.main()

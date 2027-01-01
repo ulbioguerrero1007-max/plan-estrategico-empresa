@@ -61,9 +61,16 @@ def render_estrategia():
     df_estrategias = get_datos_tabla('estrategias_generadas', empresa_id)
     df_foda_estrategia = get_datos_tabla('foda_cruzado', empresa_id)
     
-    if df_estrategias.empty:
+    forzar_regeneracion = bool(st.session_state.get("_force_regenerate_strategies"))
+    if df_estrategias.empty or forzar_regeneracion:
         st.info("No hay estrategias generadas. Utiliza el botón de abajo para generarlas automáticamente con IA basándote en el contexto de tu empresa y el análisis FODA.")
         
+        if forzar_regeneracion:
+            st.info("Las estrategias actuales permanecerán guardadas hasta que la nueva respuesta cumpla todos los criterios.")
+            if st.button("Cancelar regeneración", key="cancelar_regeneracion_estrategias"):
+                st.session_state.pop("_force_regenerate_strategies", None)
+                st.rerun()
+
         enfoque_estrategias = st.text_input(
             "🎯 Enfoque o restricción opcional para la IA",
             placeholder="Ej: Priorizar estrategias de bajo presupuesto, ventas B2B o canales digitales...",
@@ -85,65 +92,31 @@ def render_estrategia():
                     with st.expander("🔍 Ver respuesta cruda de la IA (debug)"):
                         st.text(resultado)
                     
-                    # Si tenemos estrategias, guardar
-                    if len(estrategias_list) >= 4:  # Mínimo 4 estrategias (1 por cuadrante)
+                    # El servicio solo devuelve datos si cumple el contrato completo: 12 estrategias originales.
+                    if len(estrategias_list) == 12:
                         try:
-                            # Asegurar distribución por cuadrante
-                            cuadrantes_tiene = set([e['cuadrante'] for e in estrategias_list])
-                            
-                            # Si faltan cuadrantes, duplicar algunas estrategias
-                            for cuad in ['FO', 'FA', 'DO', 'DA']:
-                                if cuad not in cuadrantes_tiene:
-                                    # Clonar una estrategia existente y cambiar cuadrante
-                                    if estrategias_list:
-                                        clon = estrategias_list[0].copy()
-                                        clon['cuadrante'] = cuad
-                                        clon['estrategia'] = f"[{cuad}] " + clon['estrategia']
-                                        estrategias_list.append(clon)
-                            
-                            # Guardar máximo 12
-                            estrategias_list = estrategias_list[:12]
-                            
-                            # Guardar en Supabase
-                            supabase.table('estrategias_generadas').delete().eq('empresa_id', empresa_id).execute()
-                            supabase.table('estrategias_generadas').insert(estrategias_list).execute()
-                            
-                            total_actividades = sum([len([a for a in est['actividades'].split(';') if a.strip()]) for est in estrategias_list])
-                            st.success(f"✅ {len(estrategias_list)} estrategias guardadas exitosamente.")
-                            st.info(f"📋 Total de actividades: {total_actividades}")
+                            guardado = reemplazar_filas_seguro(
+                                "estrategias_generadas", empresa_id, estrategias_list
+                            )
+                            if guardado.get("registros_guardados") != 12:
+                                raise RuntimeError("Supabase no confirmó las 12 estrategias.")
+                            st.session_state.pop("_force_regenerate_strategies", None)
+                            actividades = sum(
+                                len([a for a in est["actividades"].split(";") if a.strip()])
+                                for est in estrategias_list
+                            )
+                            st.success("12 estrategias originales guardadas y verificadas.")
+                            st.info(f"Actividades recibidas: {actividades}")
                             st.rerun()
                         except Exception as e:
-                            st.error(f"Error al guardar estrategias: {e}")
-                            st.error(f"Detalle: {str(e)}")
+                            st.error(f"No se pudieron guardar las estrategias: {e}")
                     else:
-                        st.error(f"No se pudieron parsear suficientes estrategias. Solo se encontraron {len(estrategias_list)} válidas.")
-                        st.write("Estrategias parseadas:")
-                        for i, est in enumerate(estrategias_list):
-                            st.write(f"{i+1}. {est['cuadrante']}: {est['estrategia'][:50]}...")
-                        
-                        # Opción de fallback: crear estrategias genéricas
-                        if st.button("⚠️ Crear estrategias de emergencia (genéricas)"):
-                            estrategias_emergencia = []
-                            planes_ciclo = ["Plan Operativo", "Plan Administrativo", "Plan Tecnológico", "Plan Financiero"]
-                            
-                            for cuad in ['FO', 'FA', 'DO', 'DA']:
-                                for i in range(3):
-                                    estrategias_emergencia.append({
-                                        'empresa_id': empresa_id,
-                                        'cuadrante': cuad,
-                                        'estrategia': f"Estrategia {cuad}-{i+1}: Implementar acciones prioritarias del cuadrante {cuad}",
-                                        'importancia': 'Alta' if i == 0 else 'Media',
-                                        'actividades': 'Análisis inicial;Planificación detallada;Implementación phase 1;Monitoreo de resultados;Ajustes y optimización',
-                                        'plan_asignado': planes_ciclo[i % 4]
-                                    })
-                            
-                            try:
-                                supabase.table('estrategias_generadas').delete().eq('empresa_id', empresa_id).execute()
-                                supabase.table('estrategias_generadas').insert(estrategias_emergencia).execute()
-                                st.success("✅ Estrategias de emergencia creadas. Edítalas manualmente.")
-                                st.rerun()
-                            except Exception as e2:
-                                st.error(f"Error al crear emergencia: {e2}")
+                        st.error(
+                            "La respuesta de IA no cumple el contrato. Se requieren 12 estrategias "
+                            "únicas, tres por cuadrante y cinco actividades distintas por estrategia. "
+                            "No se modificaron las estrategias anteriores."
+                        )
+
     else:
         # ESTE BLOQUE ES CRUCIAL - Aquí se muestran las estrategias existentes
         # Mostrar estrategias existentes en editor
@@ -180,11 +153,14 @@ def render_estrategia():
         with col1:
             if st.button("💾 Guardar Cambios", disabled=not puede_editar):
                 try:
-                    supabase.table('estrategias_generadas').delete().eq('empresa_id', empresa_id).execute()
-                    if not edited_df.empty:
-                        df_to_save = edited_df.copy()
-                        df_to_save['empresa_id'] = empresa_id
-                        supabase.table('estrategias_generadas').insert(df_to_save.to_dict(orient='records')).execute()
+                    df_to_save = edited_df.copy()
+                    df_to_save["empresa_id"] = empresa_id
+                    guardado = reemplazar_filas_seguro(
+                        "estrategias_generadas", empresa_id,
+                        df_to_save.to_dict(orient="records")
+                    )
+                    if guardado.get("registros_guardados") != len(df_to_save):
+                        raise RuntimeError("La cantidad de estrategias guardadas no coincide.")
                     st.success("Estrategias actualizadas."); 
                     st.rerun()
                 except Exception as e:
@@ -192,7 +168,7 @@ def render_estrategia():
         with col2:
             if st.button("🗑️ Eliminar Todas", type="secondary", disabled=not puede_editar):
                 try:
-                    supabase.table('estrategias_generadas').delete().eq('empresa_id', empresa_id).execute()
+                    reemplazar_filas_seguro("estrategias_generadas", empresa_id, [])
                     st.success("Estrategias eliminadas."); 
                     st.rerun()
                 except Exception as e:
@@ -200,10 +176,7 @@ def render_estrategia():
         with col3:
             if st.button("🔄 Regenerar con IA", disabled=not puede_editar):
                 # Eliminar actuales y regenerar
-                try:
-                    supabase.table('estrategias_generadas').delete().eq('empresa_id', empresa_id).execute()
-                    st.rerun()
-                except:
-                    pass
+                st.session_state["_force_regenerate_strategies"] = True
+                st.rerun()
                     
 # --- PESTAÑA 4: PLANES ESTRATÉGICOS ---

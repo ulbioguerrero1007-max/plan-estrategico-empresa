@@ -10,7 +10,7 @@ from services.supabase_service import (
 )
 from ui.assistant import render_asistente_guia
 from ui.agent_context import set_page_agent_context
-from ui.auth import pantalla_acceso
+from ui.auth import guardar_preferencias_privacidad, pantalla_acceso
 from ui.context import set_active_context
 from ui.progress_tracker import calcular_progreso_plan, render_barra_progreso
 from ui.theme import inject_custom_css, render_company_header
@@ -292,6 +292,31 @@ def aplicacion_principal():
         st.divider()
         if st.session_state.get("user"):
             st.caption(f"👤 {st.session_state.user.email}")
+            metadata = dict(getattr(st.session_state.user, "user_metadata", {}) or {})
+            with st.expander("Privacidad y uso de IA"):
+                with st.form("preferencias_privacidad_ia"):
+                    acepta_aviso = st.checkbox(
+                        "Mantener aceptado el Aviso de privacidad",
+                        value=bool(metadata.get("privacy_policy_accepted")),
+                    )
+                    permite_ia = st.checkbox(
+                        "Permitir nuevas solicitudes a Google Gemini",
+                        value=bool(metadata.get("ai_data_processing_consent")),
+                    )
+                    st.caption(
+                        "Al desactivar IA se bloquean nuevas llamadas al proveedor. "
+                        "La revocación no elimina contenido enviado previamente."
+                    )
+                    if st.form_submit_button("Guardar preferencias"):
+                        try:
+                            actualizado = guardar_preferencias_privacidad(
+                                acepta_aviso, permite_ia, user=st.session_state.user
+                            )
+                            st.session_state.user = actualizado
+                            st.success("Preferencias de privacidad actualizadas.")
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(f"No se pudieron actualizar las preferencias: {exc}")
         if st.button("🚪 Cerrar Sesión", type="secondary", use_container_width=True):
             try:
                 supabase.clear_session()
