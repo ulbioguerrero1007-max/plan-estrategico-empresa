@@ -10,12 +10,24 @@ import streamlit as st
 from services.supabase_service import get_datos_empresa, get_datos_tabla
 
 
+def _validar_consentimiento_ia(user):
+    """Fail closed: el proveedor externo solo se usa con dos consentimientos explícitos."""
+    metadata = getattr(user, "user_metadata", {}) or {}
+    if not user or not metadata.get("privacy_policy_accepted"):
+        raise PermissionError("Debes aceptar el aviso de privacidad antes de utilizar funciones de IA.")
+    if not metadata.get("ai_data_processing_consent"):
+        raise PermissionError(
+            "El procesamiento externo con IA está desactivado. Puedes autorizarlo en Privacidad y uso de IA."
+        )
+    return True
+
+
 def get_ia_client():
-    """Devuelve un cliente autenticado de Google Gen AI (google-genai)."""
+    """Devuelve un cliente Gemini solo tras validar el consentimiento explícito."""
+    _validar_consentimiento_ia(st.session_state.get("user"))
     api_key = st.secrets.get("GEMINI_API_KEY")
     if not api_key:
-        st.error("❌ No se encontró la API Key de Gemini en st.secrets")
-        st.stop()
+        raise RuntimeError("No está configurada la clave GEMINI_API_KEY.")
     return genai.Client(api_key=api_key)
 
 

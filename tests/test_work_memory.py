@@ -1,6 +1,10 @@
 import unittest
 
-from agent.work_memory import procesar_comando_memoria, relacionar_memoria_diagnostico, evaluar_evidencia_operativa, evaluar_evidencia_operativa
+from agent.work_memory import (
+    procesar_comando_memoria,
+    relacionar_memoria_diagnostico,
+    evaluar_evidencia_operativa,
+)
 
 
 class WorkMemoryTests(unittest.TestCase):
@@ -128,7 +132,7 @@ class WorkMemoryTests(unittest.TestCase):
         self.assertIn("Coincidencia exacta encontrada", answer)
         self.assertIn("Responsable registrado: Sí", answer)
 
-    def test_operational_evidence_confirms_row_and_fields_not_execution(self):
+    def test_operational_evidence_confirms_row_and_fields_not_execution_variant(self):
         memory = [{"id": "ABC123", "tipo": "objetivo", "text": "Mejorar ventas", "actividades_vinculadas": ["Revisar cartera comercial"]}]
         rows = [{"descripcion_actividad": "Revisar cartera comercial", "responsable": "Ana", "plazo": "30 días", "estrategia_nombre": "Aumentar ventas", "plan_asignado": "Plan Comercial"}]
         activity = evaluar_evidencia_operativa(memory, rows)[0]["actividades"][0]
@@ -137,17 +141,17 @@ class WorkMemoryTests(unittest.TestCase):
         self.assertTrue(activity["plazo_registrado"])
         self.assertNotIn("ejecutada", activity["mensaje"].lower())
 
-    def test_operational_evidence_source_unavailable_is_not_reported_as_missing(self):
+    def test_operational_evidence_source_unavailable_is_not_reported_as_missing_variant(self):
         memory = [{"id": "ABC123", "actividades_vinculadas": ["Actividad X"]}]
         evidence = evaluar_evidencia_operativa(memory, [], disponible=False)
         self.assertEqual(evidence[0]["actividades"][0]["estado"], "fuente_no_disponible")
 
-    def test_operational_evidence_requires_exact_activity_match(self):
+    def test_operational_evidence_requires_exact_activity_match_variant(self):
         memory = [{"id": "ABC123", "actividades_vinculadas": ["Revisar ventas"]}]
         evidence = evaluar_evidencia_operativa(memory, [{"descripcion_actividad": "Revisar costos"}])
         self.assertEqual(evidence[0]["actividades"][0]["estado"], "sin_registro_coincidente")
 
-    def test_tracking_summary_includes_operational_evidence(self):
+    def test_tracking_summary_includes_operational_evidence_variant(self):
         _, memory = procesar_comando_memoria("guardar objetivo: Mejorar ventas", [])
         item_id = memory[0]["id"]
         _, memory = procesar_comando_memoria(f"vincular memoria: {item_id} a actividad: Revisar cartera comercial", memory)
