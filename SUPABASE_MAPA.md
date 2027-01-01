@@ -23,6 +23,7 @@
 | `perdida_ganancia` | Ingresos, costos, gastos, impuestos y resultados del estado de pérdidas y ganancias. | Consultar; reemplazar el registro de la empresa. |
 | `proyeccion_financiera` | Proyección por año de ingresos, costos y utilidad neta. | Consultar; reemplazar los años proyectados. |
 | `analisis_costo_beneficio` | Inversión, VPN, relación costo-beneficio, payback, unidades y tasa de descuento. | Consultar; reemplazar el análisis de la empresa. |
+| `seguimiento_kpi` | Mediciones actuales del CMI, límites LI/LC/LS, sentido de evaluación y fecha de actualización por empresa. | Consultar y actualizar mediante upsert verificado. |
 
 ## Tablas existentes que no se usan directamente en el flujo actual
 
@@ -32,6 +33,18 @@
 - `consultores`
 
 No se crearon tablas duplicadas para estos módulos: el código actual utiliza `foda_cruzado`, `matrices` y `estrategias_generadas` como sus estructuras activas. Las tablas anteriores pueden ser restos de un diseño anterior y deben conservarse hasta confirmar si contienen datos o si otra versión de la aplicación las utiliza.
+
+## Migraciones SQL requeridas
+
+Aplicar y verificar los scripts en este orden antes de habilitar todos los módulos:
+
+1. `sql/01_rls_y_seguridad.sql` — funciones privadas, permisos y políticas RLS base.
+2. `sql/02_integridad_financiera.sql` — índices únicos y operaciones financieras/operativas atómicas.
+3. `sql/03_operaciones_atomicas.sql` — reemplazos transaccionales de matrices, FODA, MADE/MADI y estrategias.
+4. `sql/05_director_historial.sql` — historial privado del Director Virtual.
+5. `sql/06_seguimiento_kpi.sql` — tabla de mediciones actuales del CMI y políticas RLS.
+
+El script `sql/04_performance_indexes.sql` añade índices; puede aplicarse después de confirmar las tablas correspondientes. La migración 06 depende de las funciones `private.can_access_company` y `private.can_edit_company` creadas por el script 01. La aplicación no ejecuta estas migraciones automáticamente.
 
 ## Configuración local
 
@@ -53,7 +66,7 @@ La clave `service_role` o una clave `sb_secret_...` nunca debe ponerse en Stream
 
 ## Pendientes importantes antes de producción
 
-1. **Seguridad RLS:** el inventario detectó RLS desactivado en diez tablas usadas por la aplicación: `empresas`, `empresas_compartidas`, `matrices`, `foda_cruzado`, `matriz_marketing`, `estrategias_generadas`, `operativizacion`, `perdida_ganancia`, `proyeccion_financiera` y `analisis_costo_beneficio`. Esto permite exposición de filas mediante la Data API. No se activó RLS automáticamente porque hacerlo sin políticas adecuadas puede bloquear el acceso legítimo; se deben diseñar políticas por propietario y por empresa compartida (lector/editor) antes de habilitarlo.
+1. **Seguridad RLS:** la presencia de scripts no demuestra que estén aplicados. Verifica RLS, políticas y permisos efectivos en Supabase para cada tabla utilizada, incluida la nueva `seguimiento_kpi`. El inventario histórico detectó RLS desactivado en diez tablas usadas por la aplicación: `empresas`, `empresas_compartidas`, `matrices`, `foda_cruzado`, `matriz_marketing`, `estrategias_generadas`, `operativizacion`, `perdida_ganancia`, `proyeccion_financiera` y `analisis_costo_beneficio`. Esto permite exposición de filas mediante la Data API. No se activó RLS automáticamente porque hacerlo sin políticas adecuadas puede bloquear el acceso legítimo; se deben diseñar políticas por propietario y por empresa compartida (lector/editor) antes de habilitarlo.
 2. **Permisos de escritura:** revisar que los controles de interfaz no sean la única barrera. Las políticas de base de datos deben imponer los permisos de propietario, editor y lector.
 3. **Imágenes:** logo y organigrama se almacenan como Base64 en `empresas`. Funciona para archivos pequeños, pero a futuro conviene moverlos a Supabase Storage y guardar solo la ruta del objeto.
 4. **Datos calculados:** `peso_porcentaje` del FODA se calcula en la aplicación a partir del impacto; no es necesario almacenarlo como dato independiente si se recalcula al consultar.
